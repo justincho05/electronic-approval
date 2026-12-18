@@ -53,3 +53,23 @@
 .peopleActions{flex-direction:row}
 #personOptions,#personList{min-height:72px;max-height:23vh}
 }
+
+.gradePopup details{border:1px solid #d3deeb;margin:12px 0;padding:10px}
+.gradePopup summary{cursor:pointer;font-weight:600}
+#gradeList{display:grid;gap:3px;padding:8px 0 0 14px}
+#gradeList button{text-align:left;border:0}
+#gradeList button[aria-pressed="true"]{background:#e1f1ff;color:#145c9e}
+.gradePopup footer,.bodyRecovery{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.gradePopup footer{justify-content:center}
+.bodyRecovery{justify-content:flex-end;color:#506781;margin:6px 0}
+.bodyRecovery button,.gradeOpen{font-size:12px;padding:5px 8px}
+.gradeOpen{display:block;width:100%}
+#level[hidden]{display:none}
+
+.financeCodes footer{display:flex;justify-content:center;gap:8px}
+.financeCodes .scroll{max-height:42vh}
+.financeCodes tbody tr[data-value]{cursor:pointer}
+.financeCodes tbody tr:hover td,.financeCodes tr[aria-selected=true] td{background:#e5f2ff}
+.financeCodes tr[aria-selected=true] td:first-child{box-shadow:inset 3px 0 #226dbe}
+.financeCodes tbody tr:focus{outline:2px solid #226dbe;outline-offset:-2px}
+.financeCodes td:first-child{width:18%}

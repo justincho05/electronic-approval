@@ -335,3 +335,23 @@ test('문서 첨부 삭제 후 여러 지출 행의 공유 파일 연결과 순�
   run('financeFiles.remapFiles(sampleCosts,[2,3])');
   assert.equal(run('JSON.stringify(sampleCosts.map(r=>r.attachments))'), '[[0,1],[1,0],[],null]');
 });
+
+test('추가 문서 설정과 탭 복구 키는 기존 문서·사용자·양식별로 구분', () => {
+  const run = load();
+  assert.equal(run("documentSettings.periods.join(',')"), '영구보존,1년,2년,3년,4년,5년,8년,10년');
+  assert.equal(run("documentSettings.grades.join(',')"), '1등급,2등급,3등급');
+  assert.equal(run(`new Set([blank(0), blank(3), blank(0,1), {...blank(0),id:1}, {...blank(0),id:2}].map(documentSettings.recoveryKey)).size`), 5);
+  run(`const removedKeys=[];globalThis.sessionStorage={removeItem:key=>removedKeys.push(key)}
+    for(const kind of [0,1,2,3,4,6,7,9,10,11,14,15,18,21])documentSettings.clearRecovery(blank(kind))`);
+  assert.equal(run('removedKeys.length'), 6);
+});
+
+test('코드도움은 검색 표시와 실제 입력값을 구분하고 기존 명칭을 유지', () => {
+  const run = load();
+  run(`const sampleCode=financeCodes.entries('프로젝트',['P001 예시'])[0]`);
+  assert.equal(run('sampleCode.name'), '예시');
+  assert.equal(run('sampleCode.value'), 'P001 예시');
+  assert.equal(run('sampleCode.code'), 'P001');
+  assert.equal(run("financeCodes.entries('용도',['출장비'])[0].value"), '출장비');
+  assert.equal(run("financeCodes.supports('대상자')"), false);
+});
