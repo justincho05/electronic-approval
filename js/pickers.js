@@ -20,7 +20,7 @@ function chipBox(key,title,box,items,values,apply){
 let host=document.createElement('div');host.className='chipBox';box.after(host);box.hidden=true
 function draw(){
 host.innerHTML=`<button type="button" class="openPick">＋ ${title} 선택</button>`+values.map(p=>`<button class="tagPick" title="선택 해제">${E(items.find(x=>x.id===p)?.name??p)}　×</button>`).join('')
-host.firstElementChild.onclick=()=>choose(title,items,values,change)
+host.firstElementChild.onclick=()=>key==='refs'&&formDialogs.report(workDoc.kind)?formDialogs.references(items,values,change):choose(title,items,values,change)
 host.querySelectorAll('.tagPick').forEach((el,i)=>el.onclick=()=>change(values.filter((_,j)=>i!==j)))
 }
 function change(next){values=next;apply(next);dirty=true;draw()}
@@ -52,6 +52,7 @@ el.dataset.wired=1
 let wrap=document.createElement('span');wrap.className='codeWrap';el.after(wrap);wrap.append(el)
 let b=document.createElement('button');wrap.append(b);b.textContent='선택';b.type='button';b.title=key+' 선택'
 b.onclick=e=>{e.preventDefault();if(el.disabled)return;el.focus()
+if(finance.includes(workDoc.kind)&&['품의서첨부','사원','사용부서','업무용승용차'].includes(key)||formDialogs.report(workDoc.kind)&&key==='문서함')return formDialogs.code(el,key,arr)
 let items=arr.map((id,i)=>({id,name:id,group:person?dept[i]:key==='프로젝트'?i===3?'종료':'진행':''}))
 choose((person?'사원':key==='은행'?'금융기관':key)+(key==='품의서첨부'?' 선택':'코드도움'),items,el.value?[el.value]:[],a=>{
 if(!a.length&&el.tagName==='SELECT'&&![...el.options].some(x=>!x.value))return
