@@ -57,6 +57,7 @@ el.dataset.wired=1
 let wrap=document.createElement('span');wrap.className='codeWrap';el.after(wrap);wrap.append(el)
 let b=document.createElement('button');wrap.append(b);b.textContent='선택';b.type='button';b.title=key+' 선택'
 b.onclick=e=>{e.preventDefault();if(el.disabled)return;el.focus()
+if(finance.includes(workDoc.kind)&&financeCodes.supports(key))return financeCodes.open(el,key,arr)
 if(finance.includes(workDoc.kind)&&['품의서첨부','사원','사용부서','업무용승용차'].includes(key)||formDialogs.report(workDoc.kind)&&key==='문서함')return formDialogs.code(el,key,arr)
 let items=arr.map((id,i)=>({id,name:id,group:person?dept[i]:key==='프로젝트'?i===3?'종료':'진행':''}))
 choose((person?'사원':key==='은행'?'금융기관':key)+(key==='품의서첨부'?' 선택':'코드도움'),items,el.value?[el.value]:[],a=>{

@@ -72,6 +72,7 @@ if(f.date)duration()
 editingPlan=-1
 if(d.cancellation)attendanceCancel.start(d);else specialStart(d)
 startUI(d)
+if(formPeople.supports(d.kind))documentSettings.setup(d)
 window.scrollTo(0,0)}
 
 function duration(){if(!$('#end'))return;let days=($('#end').valueAsNumber-$('#start').valueAsNumber)/86400000+1

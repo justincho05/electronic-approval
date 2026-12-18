@@ -82,4 +82,4 @@ if(!draft&&d.cancellation){let error=attendance.check(d);if(error)return alert(e
 d.title||='제목 없음';d.step=0;d.at=now();d.state=draft?'임시저장':'진행'
 if(!draft){d.round++;d.created=d.at}
 d.logs.push({who:me,at:d.at,action:draft?'임시저장':d.round>1?'재상신':'상신',round:d.round})
-if(commit(s=>{d.id??=++s.seq;s.docs=[d,...s.docs.filter(x=>x.id!==d.id)]})){dirty=false;go(draft?2:1);if(!draft)detail(d.id);else toast('임시보관했습니다.')}}
+if(commit(s=>{d.id??=++s.seq;s.docs=[d,...s.docs.filter(x=>x.id!==d.id)]})){if(workDoc)documentSettings.clearRecovery(workDoc);dirty=false;go(draft?2:1);if(!draft)detail(d.id);else toast('임시보관했습니다.')}}
