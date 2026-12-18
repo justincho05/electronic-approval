@@ -322,3 +322,16 @@ test('지출 증빙은 본인 문서에서 종류별로 조회하고 동일한 �
   assert.equal(run("formDialogs.proofRows('법인카드')[0].tags[0]"), '반영완료');
   assert.equal(run("forms.filter(f=>formDialogs.report(f.id)).map(f=>f.id).join(',')"), '0,3,4,9,10,11');
 });
+
+test('결재라인 지정 팝업은 지출 및 보고 양식 10종에만 적용', () => {
+  const run = load();
+  assert.equal(run("forms.filter(f=>formPeople.supports(f.id)).map(f=>f.id).join(',')"), '0,3,4,6,7,9,10,11,14,15');
+  assert.equal(run("Object.keys(HR).some(k=>formPeople.supports(+k))"), false);
+});
+
+test('문서 첨부 삭제 후 여러 지출 행의 공유 파일 연결과 순서 보존', () => {
+  const run = load();
+  run('const sampleCosts=[{attachments:[0,2,3]},{attachments:[3,2]},{attachments:[1]},{}]');
+  run('financeFiles.remapFiles(sampleCosts,[2,3])');
+  assert.equal(run('JSON.stringify(sampleCosts.map(r=>r.attachments))'), '[[0,1],[1,0],[],null]');
+});

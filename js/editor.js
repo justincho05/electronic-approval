@@ -15,8 +15,21 @@ s.querySelector('.tool').insertAdjacentHTML('beforeend',`<button onmousedown="ev
 s.querySelector('.tool').insertAdjacentHTML('beforebegin',`<div class="editmenu">${btn('보관','submitDoc(true)')}${btn('미리보기','preview()')}${btn('인쇄','preview();window.print()')}${btn('첨부파일',`$('#drop input').click()`)}${btn('도움말','help()')}</div>`)
 }
 
-function clean(s){let box=document.createElement('template');box.innerHTML=s
-function safe(n){if(n.nodeType===3)return E(n.textContent);if(n.nodeType!==1)return '';let t=n.tagName.toLowerCase(),inside=[...n.childNodes].map(safe).join('');return t==='br'?'<br>':['strong','b','u','i','em','ol','ul','li','div','p','table','tbody','tr','td','h3','strike'].includes(t)?`<${t}>${inside}</${t}>`:inside}
+function clean(s,kind){let box=document.createElement('template');box.innerHTML=s
+function safe(n){if(n.nodeType===3)return E(n.textContent);if(n.nodeType!==1)return '';let t=n.tagName.toLowerCase(),inside=[...n.childNodes].map(safe).join('')
+if(formDialogs.report(kind)){
+  // Chromium may turn sup/sub into styled spans when aligning a paragraph.
+  if(t==='span'&&n.style?.verticalAlign==='super')t='sup'
+  if(t==='span'&&n.style?.verticalAlign==='sub')t='sub'
+  if(t==='sup'||t==='sub')return '<'+t+'>'+inside+'</'+t+'>'
+  if(['div','p','td'].includes(t)){
+    const align=n.style?.textAlign||n.getAttribute('align')
+    const alignment=['left','center','right'].includes(align)?' style="text-align:'+align+'"':''
+    const span=t==='td'&&n.colSpan>1&&n.colSpan<=100?' colspan="'+n.colSpan+'"':''
+    return '<'+t+span+alignment+'>'+inside+'</'+t+'>'
+  }
+}
+return t==='br'?'<br>':['strong','b','u','i','em','ol','ul','li','div','p','table','tbody','tr','td','h3','strike'].includes(t)?`<${t}>${inside}</${t}>`:inside}
 return [...box.content.childNodes].map(safe).join('')}
 
 function edit(kind,id,copy=false,request=null){
@@ -42,7 +55,7 @@ app.innerHTML=`<header class="fixed"><h1>결재작성</h1><div class="row">${btn
 <div class="fields">${f.date?['start','end',...(f.clock?['from','to']:[])].map((k,i)=>`<label>${['시작일','종료일','시작 시간','종료 시간'][i]} *<input id="${k}" type="${i<2?'date':'time'}" value="${E(d[k])}"></label>`).join(''):''}${f.fields.map((x,i)=>field(x,i,d)).join('')}</div>
 ${f.date?'<p class="sub" id="duration"></p>':''}
 ${f.cost?`<header><h3>지출 내역</h3>${btn('＋ 품목 추가','addItem()')}</header><div class="scroll"><table class="cost"><thead><tr><th>항목</th><th>수량</th><th>단가</th><th>금액</th><th></th></tr></thead><tbody id="items"></tbody></table></div><h3 id="sum"></h3>`:''}
-<h3>본문 *</h3><div class="tool row">${['굵게','기울임','밑줄','목록','표 삽입','실행 취소'].map((x,i)=>`<button onmousedown="event.preventDefault()" onclick="format(${i})">${x}</button>`).join('')}</div><div id="body" class="editor" role="textbox" aria-label="본문" contenteditable="true" data-hint="상세 내용 및 요청 사항을 작성하세요.">${clean(d.body)}</div>
+<h3>본문 *</h3><div class="tool row">${['굵게','기울임','밑줄','목록','표 삽입','실행 취소'].map((x,i)=>`<button onmousedown="event.preventDefault()" onclick="format(${i})">${x}</button>`).join('')}</div><div id="body" class="editor" role="textbox" aria-label="본문" contenteditable="true" data-hint="상세 내용 및 요청 사항을 작성하세요.">${clean(d.body,d.kind)}</div>
 <label>비고<textarea id="memo" rows="2">${E(d.memo)}</textarea></label>
 <h3>참조 문서</h3><div class="checks">${db.docs.filter(x=>x.id!==id&&match(x,0)&&x.state==='종결').map(x=>`<label><input name="refs" type="checkbox" value="${x.id}" ${d.refs.includes(x.id)?'checked':''}> ${num(x)} ${E(x.title)}</label>`).join('')||'참조할 종결 문서가 없습니다.'}</div>
 <h3>첨부파일</h3><div class="drop" id="drop">파일을 끌어오거나 선택하세요 · 총 1MB 이내<input type="file" multiple onchange="attach(this.files);this.value=''"></div><div id="files"></div></div>
@@ -66,10 +79,11 @@ $('#duration').textContent=days>0?'달력 기준 '+(workDoc.kind===2&&$('#f0').v
 function format(i){$('#body').focus();document.execCommand(['bold','italic','underline','insertUnorderedList','insertHTML','undo'][i],false,i===4?'<table><tbody><tr><td>항목</td><td>내용</td></tr><tr><td>　</td><td>　</td></tr></tbody></table><br>':null);dirty=true}
 
 function collect(){let d=workDoc,f=forms[d.kind];for(let k of ['start','end','from','to','memo','priority','level','type','keep','due','folder'])if($('#'+k))d[k]=$('#'+k).value.trim()
-d.folder||='미분류';d.cc=selected('cc');d.refs=selected('refs');d.exec=$('#exec').value===''?null:+$('#exec').value;if(d.exec!==(d.execs?.[0]??null))d.execs=d.exec==null?[]:[d.exec];d.title=$('#subject').value.trim();d.fields=f.fields.map((_,i)=>$('#f'+i).value.trim());d.body=clean($('#body').innerHTML);return applyX(d)}
+d.folder||='미분류';d.cc=selected('cc');d.refs=selected('refs');d.exec=$('#exec').value===''?null:+$('#exec').value;if(d.exec!==(d.execs?.[0]??null))d.execs=d.exec==null?[]:[d.exec];d.title=$('#subject').value.trim();d.fields=f.fields.map((_,i)=>$('#f'+i).value.trim());d.body=clean($('#body').innerHTML,d.kind);return applyX(d)}
 function preview(){let d=collect();popup(printButton()+paper({...d,state:'임시저장',step:0},true))}
 
 function tableEdit(op){
+if(formDialogs.report(workDoc.kind))return reportTools.editTable(op)
 let n=getSelection().anchorNode,cell=(n?.parentElement?.closest('td')||n?.closest?.('td'))
 if(!cell||!$('#body').contains(cell))return toast('본문 표에서 편집할 셀을 먼저 클릭하세요.')
 let row=cell.parentElement,table=row.closest('table'),i=cell.cellIndex

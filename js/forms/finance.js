@@ -5,7 +5,7 @@ const financeSum=r=>Number(r['공급가액']||0)+Number(r['부가세']||0)
 function financeX(k){
 let pre=k===7
 return `<div class="xgrid"><div class="xrow"><b>제목</b><div id="xTitle"></div></div>${pre?rowX('사용목적',inputX('사용목적'))+rowX('용도',inputX('용도','text','',true))+rowX('지출예정일',inputX('지출예정일','date',today(),true)):rowX('회계단위',inputX('회계단위','text','1000. 주식회사 아네시',true))+rowX('회계처리일자',inputX('회계처리일자','date',today(),true))+rowX('품의서첨부',inputX('품의서첨부','text','',false,['',...db.docs.filter(d=>match(d,0)&&d.kind===7&&d.state==='종결').map(d=>num(d)+' '+d.title)]))}
-${rowX('프로젝트',inputX('프로젝트'))}${rowX('첨부파일',btn('파일 선택',`$('#drop input').click()`)+` <span id="fileCount"></span>`)}
+${rowX('프로젝트',inputX('프로젝트'))}${rowX('첨부파일',btn('파일 선택','financeFiles.open()')+` <span id="fileCount"></span>`)}
 ${pre?'':rowX('전표처리구분',radiosX('전표처리구분',['지출결의서별','지출내역별'],'지출내역별'))+rowX('자금집행전용',radiosX('자금집행전용',['부','여']))}</div>
 <header class="xhead financeTools"><b>· ${pre?'지출계획':'지출내역'}</b><div>${pre?'':[['카드사용내역','법인카드'],['계산서내역','세금계산서'],['현금영수증','현금영수증']].map(([a,b])=>btn(a,"chooseProof('"+b+"')")).join('')}${pre?'':btn('EXCEL','financeExcel.save()')+btn('열기','financeExcel.menu()')}${btn('CSV 저장','exportCost()')}${btn('↑','costEdit(-1)')}${btn('↓','costEdit(1)')}${btn('복사',"costEdit('copy')")}${btn('추가','addCost()')} ${btn('삭제','deleteCost()')}</div></header>
 <div id="costRows" class="scroll"></div><div id="xTotals"></div>
@@ -23,7 +23,7 @@ let attrs=`data-code="${key}" aria-label="${i+1}행 ${key}" onfocus="selectCost(
 return choices?`<select ${attrs}><option value="">선택</option>${choices.map(t=>`<option ${v===t?'selected':''}>${t}</option>`).join('')}</select>`:`<input ${attrs} type="${type}" step="any" value="${E(v)}">`}
 function costView(){
 let {kind:k,erp:{costs}}=workDoc
-$('#costRows').innerHTML=`<table><thead><tr><th><input id="chooseCostAll" aria-label="지출 전체 선택" type="checkbox" onchange="selectRows(this,'chooseCost')"></th>${financeCols(k).map(n=>`<th>${n}</th>`).join('')}<th>검증결과</th></tr></thead><tbody>${costs.map((r,i)=>`<tr><td><input type="checkbox" name="chooseCost" value="${i}" aria-label="${i+1}행 선택" onchange="selectCost(${i});syncRows('chooseCost')"></td>${financeCols(k).map(n=>n==='합계액'?`<td id="amount${i}"></td>`:`<td>${costField(n,r,i)}</td>`).join('')}<td id="valid${i}"></td></tr>`).join('')}</tbody></table>`
+$('#costRows').innerHTML=`<table><thead><tr><th><input id="chooseCostAll" aria-label="지출 전체 선택" type="checkbox" onchange="selectRows(this,'chooseCost')"></th>${financeCols(k).map(n=>`<th>${n}</th>`).join('')}${k===7?'':'<th>상세</th><th>첨부파일</th>'}<th>검증결과</th></tr></thead><tbody>${costs.map((r,i)=>`<tr><td><input type="checkbox" name="chooseCost" value="${i}" aria-label="${i+1}행 선택" onchange="selectCost(${i});syncRows('chooseCost')"></td>${financeCols(k).map(n=>n==='합계액'?`<td id="amount${i}"></td>`:`<td>${costField(n,r,i)}</td>`).join('')}${k===7?'':`<td><button aria-label="${i+1}행 상세" onclick="financeFiles.detail(${i})">상세</button></td><td><button id="costFiles${i}" aria-label="${i+1}행 첨부파일" onclick="financeFiles.open(${i})">첨부 ${r.attachments?.length||0}</button></td>`}<td id="valid${i}"></td></tr>`).join('')}</tbody></table>`
 selectCost(activeCost,true);wireCodes($('#costRows'));calcCost()}
 function selectCost(i,force=false){
 if(i===activeCost&&!force)return;activeCost=i

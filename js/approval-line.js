@@ -14,4 +14,6 @@ function removeAt(i){agreeAt(workDoc.line.splice(i,1)[0],'결재')}
 function move(i){let a=workDoc.line;a.splice(i-1,0,a.splice(i,1)[0]);dirty=true;route()}
 function remember(){let {line,agree}=workDoc;if(line.length&&commit(s=>s.lines[me]=structuredClone({line,agree})))toast('내 기본 결재선을 저장했습니다.')}
 
-function editLine(){choose('결재라인 설정',peopleOptions().filter(x=>x.id!==me),workDoc.line,(a,b)=>{workDoc.line=a;workDoc.agree=b;route();if($('#reviewTitle'))stageForm(1)},true,'',true)}
+function editLine(){
+if(formPeople.supports(workDoc.kind))return formPeople.open('line')
+choose('결재라인 설정',peopleOptions().filter(x=>x.id!==me),workDoc.line,(a,b)=>{workDoc.line=a;workDoc.agree=b;route();if($('#reviewTitle'))stageForm(1)},true,'',true)}
