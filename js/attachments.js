@@ -7,6 +7,7 @@ busy=true;try{for(let f of add){let data=await new Promise((res,rej)=>{let r=new
 function saveFile(id,i){let d=get(id);if(!match(d,0))return;let a=d.files[i];download(new Blob([Uint8Array.from(atob(a.data),c=>c.charCodeAt(0))],{type:'application/octet-stream'}),a.name)}
 
 function rowAttachments(){
+if(workDoc&&finance.includes(workDoc.kind))financeFiles.counts()
 let d=workDoc,r=d.erp?.costs?.[activeCost],panel=$('#lineDetail')
 if(!panel||!r)return
 $('#lineFiles')?.remove()

@@ -12,7 +12,7 @@ return `<div class="sheet"><h2>${attendance.caption(d)}</h2><header><small>${d.i
 <table>${pair('기안자',dept[d.owner]+' · '+users[d.owner])}${pair('수신 및 참조',d.cc.map(x=>users[x]).join(', '))}${pair('시행자',!executors(d).length?'':executors(d).map(p=>users[p]+(d.finished?.includes(p)?' ✓':'')).join(', ')+(d.due?' · 예정 '+d.due:'')+(d.executed?' · 완료 '+d.executed:''))}${pair('제목',d.title)}${d.erp||d.cancellation?'':f.date?pair('기간',[d.start,d.from,'~',d.end,d.to].join(' ')):''}${d.erp||d.cancellation?'':f.fields.map((x,i)=>pair(labelOf(x),d.fields[i])).join('')}</table>
 ${d.erp?printX(d):f.cost?`<table><tr><th>항목</th><th>수량</th><th>단가</th><th>금액</th></tr>${d.items.map(a=>`<tr><td>${E(a[0])}</td><td>${a[1]}</td><td>${money(a[2])}</td><td>${money(a[1]*a[2])}</td></tr>`).join('')}<tr><th colspan="3">합계</th><td>${money(total(d))} ${d.kind===14?E(d.fields[0]):'원'}</td></tr></table>`:''}
 ${attendanceCancel.summary(d)}
-${d.body?`<div class="bodytext">${clean(d.body)}</div>`:""}<p class="wrap">${d.cancellation?'취소 사유':'비고'}　${E(d.memo)||'—'}</p><br>
+${d.body?`<div class="bodytext">${clean(d.body,d.kind)}</div>`:""}<p class="wrap">${d.cancellation?'취소 사유':'비고'}　${E(d.memo)||'—'}</p><br>
 <p class="sub">${[d.type,d.level,d.priority,d.keep,d.folder].map(E).join('　·　')}</p>
 ${d.refs.length?'<h3>참조 문서</h3>'+d.refs.map(id=>{let x=get(id);return x&&match(x,0)?preview?E(x.title):btn(E(x.title),`detail(${id})`,'light'):'열람 범위 외 문서'}).join(' '):''}
 ${d.files.length?'<h3>첨부파일</h3>'+d.files.map((a,i)=>preview?E(a.name):btn('↓ '+E(a.name),`saveFile(${d.id},${i})`)).join(' '):''}</div>`}

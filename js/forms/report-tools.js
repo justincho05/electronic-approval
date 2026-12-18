@@ -74,6 +74,57 @@ const reportTools=(()=>{
     $('#findText').focus()
   }
 
+  function editTable(op){
+    const node=getSelection().anchorNode
+    const cell=(node?.nodeType===1?node:node?.parentElement)?.closest('td')
+    if(!cell||!$('#body').contains(cell))return toast('본문 표에서 편집할 셀을 먼저 클릭하세요.')
+    const tr=cell.parentElement,table=tr.closest('table')
+    const span=c=>Math.min(100,c.colSpan||1)
+    const width=cells=>Array.from(cells).reduce((n,c)=>n+span(c),0)
+    const col=width([...tr.cells].slice(0,cell.cellIndex))
+    if(op==='merge'){
+      const next=cell.nextElementSibling
+      if(!next||next.tagName!=='TD')return toast('오른쪽에 합칠 셀이 없습니다.')
+      if(span(cell)+span(next)>100)return toast('최대 100칸까지 합칠 수 있습니다.')
+      cell.colSpan=span(cell)+span(next)
+      if(!cell.textContent.trim())cell.replaceChildren()
+      if(next.textContent.trim()){
+        if(cell.textContent)cell.append(document.createElement('br'))
+        cell.append(...next.childNodes)
+      }
+      if(!cell.childNodes.length)cell.append(document.createElement('br'))
+      next.remove()
+    }else if(op==='split'){
+      const count=span(cell)
+      if(count===1)return toast('합쳐진 셀을 선택하세요.')
+      cell.removeAttribute('colspan')
+      for(let j=1;j<count;j++)tr.insertCell(cell.cellIndex+1).innerHTML='<br>'
+    }else if(op===0||op==='above'){
+      const next=table.insertRow(tr.rowIndex+(op===0?1:0))
+      for(let j=0,n=width(tr.cells);j<n;j++)next.insertCell().innerHTML='<br>'
+    }else if(op===1){
+      if(table.rows.length===1)table.remove()
+      else tr.remove()
+    }else{
+      const pos=col+(op===2?span(cell):0)
+      if(op===3&&width(tr.cells)===1)table.remove()
+      else for(const r of table.rows){
+        let start=0,index=0
+        for(const entry of r.cells){
+          if(start+span(entry)>pos)break
+          start+=span(entry)
+          index++
+        }
+        const target=r.cells[index]
+        if(op===3){
+          if(target&&span(target)>1)target.colSpan--
+          else target?.remove()
+        }else if(target&&start<pos)target.colSpan++
+        else r.insertCell(index).innerHTML='<br>'
+      }
+    }
+    dirty=true
+  }
   function setup(){
     const body=$('#body'),menu=$('.sheet .editmenu')
     function action(name,fn){
@@ -82,6 +133,7 @@ const reportTools=(()=>{
       b.onmousedown=e=>e.preventDefault()
       b.onclick=fn
       menu.append(b)
+      return b
     }
     function insert(html){
       const selection=getSelection()
@@ -112,24 +164,15 @@ const reportTools=(()=>{
     action('표 만들기',()=>picker('표 만들기',
       '<label>행 <input type="number" id="tableHeight" min="1" max="50" required value="3"></label><label>열 <input type="number" id="tableWidth" min="1" max="20" required value="3"></label><button>삽입</button>',
       ()=>'<table><tbody>'+('<tr>'+'<td><br></td>'.repeat(+$('#tableWidth').value)+'</tr>').repeat(+$('#tableHeight').value)+'</tbody></table><p><br></p>'))
-    function before(row){
-      const node=getSelection().anchorNode
-      const cell=(node?.nodeType===1?node:node?.parentElement)?.closest('td')
-      if(!cell||!body.contains(cell))return toast('본문 표에서 편집할 셀을 먼저 클릭하세요.')
-      const tr=cell.parentElement,table=tr.closest('table')
-      if(row){
-        const next=table.insertRow(tr.rowIndex)
-        for(const c of tr.cells)next.insertCell().innerHTML='<br>'
-      }else{
-        const i=cell.cellIndex
-        for(const r of table.rows)r.insertCell(Math.min(r.cells.length,i)).innerHTML='<br>'
-      }
-      dirty=true
+    action('위쪽에 줄 추가',()=>editTable('above'))
+    action('왼쪽에 칸 추가',()=>editTable('left'))
+    action('셀 합치기',()=>editTable('merge')).title='현재 셀과 오른쪽 셀 합치기'
+    action('셀 나누기',()=>editTable('split')).title='합친 칸 수로 복원하고 내용은 첫 칸에 유지'
+    for(const [name,cmd] of [['위 첨자','superscript'],['아래 첨자','subscript'],['왼쪽 맞춤','justifyLeft'],['가운데 맞춤','justifyCenter'],['오른쪽 맞춤','justifyRight']]){
+      action(name,()=>runCmd(cmd))
     }
-    action('위쪽에 줄 추가',()=>before(true))
-    action('왼쪽에 칸 추가',()=>before(false))
-    action('HTML보기',()=>popup('<h2>본문 HTML</h2><pre class="reportSource">'+E(clean(body.innerHTML))+'</pre>'))
+    action('HTML보기',()=>popup('<h2>본문 HTML</h2><pre class="reportSource">'+E(clean(body.innerHTML,workDoc.kind))+'</pre>'))
     action('편집보기',()=>body.focus())
   }
-  return {setup,files}
+  return {setup,files,editTable}
 })()

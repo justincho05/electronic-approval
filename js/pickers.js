@@ -20,7 +20,12 @@ function chipBox(key,title,box,items,values,apply){
 let host=document.createElement('div');host.className='chipBox';box.after(host);box.hidden=true
 function draw(){
 host.innerHTML=`<button type="button" class="openPick">＋ ${title} 선택</button>`+values.map(p=>`<button class="tagPick" title="선택 해제">${E(items.find(x=>x.id===p)?.name??p)}　×</button>`).join('')
-host.firstElementChild.onclick=()=>key==='refs'&&formDialogs.report(workDoc.kind)?formDialogs.references(items,values,change):choose(title,items,values,change)
+host.firstElementChild.onclick=()=>{
+  if(key==='refs'&&formDialogs.report(workDoc.kind))return formDialogs.references(items,values,change)
+  if((key==='cc'||key==='exec')&&formPeople.supports(workDoc.kind))return formPeople.open(key)
+  choose(title,items,values,change)
+}
+host.applyPeople=change
 host.querySelectorAll('.tagPick').forEach((el,i)=>el.onclick=()=>change(values.filter((_,j)=>i!==j)))
 }
 function change(next){values=next;apply(next);dirty=true;draw()}
