@@ -38,7 +38,7 @@ document.body.classList.remove('writing');document.body.classList.add('moduleWri
 let title=hr?k===24||k===25||k===WORKDAY?'근무변경신청서':'근태신청서':k===7?'품의서작성':'지출결의서작성'
 $('.blue strong').textContent='임직원업무관리';$('.module').textContent='◩　'+title
 let links=k===WORKDAY?[24,25,WORKDAY]:hr?[2,1,18,19,20,21,22,23,30,24,25,WORKDAY]:[7,6,14,15]
-let top=$('#app .fixed');top.innerHTML=`<h1>${title}</h1><div class="row">${btn('문서목록','go(12)')}${btn('미리보기','preview()')}${btn('보관','submitDoc(true)')}${btn(hr?'신청완료':'결재상신','submitDoc(false)','primary')}</div>`
+let top=$('#app .fixed');top.innerHTML=`<h1>${title}</h1><div class="row">${btn('문서목록',cost?'financeNavigate(false)':'go(12)')}${btn('미리보기','preview()')}${btn('보관','submitDoc(true)')}${btn(hr?'신청완료':'결재상신','submitDoc(false)','primary')}</div>`
 let wrap=document.createElement('div');wrap.className='workarea'
 wrap.innerHTML=`<div class="moduleNav"><h3>· ${hr?'근태신청서 양식 선택':'양식목록'}</h3><div>${links.map(i=>btn(`${fi(i)}　${formTitle(i)}`,`edit(${i})`,k===i?'on':'')).join('')}</div></div><div id="moduleContent"><header class="xhead"><b>· ${hr?'신청정보':k===7?'품의정보':'지출정보'}　${formTitle(k)}</b><small>${users[me]} / ${dept[me]} · 체험판</small></header></div>`
 top.after(wrap)
@@ -50,7 +50,7 @@ top.querySelector('.row').insertAdjacentHTML('afterbegin',btn('부서 근태일�
 }
 $('#moduleContent').append(block)
 block.innerHTML=hr?hrX(k):financeX(k)
-if(cost){top.querySelector('.row').insertAdjacentHTML('afterbegin',btn('다시쓰기','edit(workDoc.kind)'));$('#xTitle').append($('#subject'));activeCost=0;if(!d.erp.costs.length&&isNew){addCost();dirty=false}else costView()}
+if(cost){top.querySelector('.row').insertAdjacentHTML('afterbegin',btn('다시쓰기','financeNavigate(true)'));$('#xTitle').append($('#subject'));activeCost=0;if(!d.erp.costs.length&&isNew){addCost();dirty=false}else costView()}
 if(hr){planView();$('#subject').value||=formTitle(k)+' · '+users[me]}
 let more=document.createElement('details');more.className='approvalMore';more.innerHTML='<summary>결재선 · 참조 · 문서 설정 및 파일 첨부</summary>'
 block.after(more);more.append($('#app .split'));$('.routepanel').open=true

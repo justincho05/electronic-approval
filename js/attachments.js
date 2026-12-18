@@ -1,4 +1,4 @@
-function filesView(){if($('#fileCount'))$('#fileCount').textContent=workDoc.files.length+'개';$('#files').innerHTML=workDoc.files.map((a,i)=>`<div class="entry"><span class="grow">${E(a.name)} · ${money(a.size)} B</span>${btn('다운로드',`fileDraft(${i})`)}${btn('삭제',`removeFile(${i})`)}</div>`).join('')}
+function filesView(){if(formDialogs.report(workDoc.kind))return reportTools.files();if($('#fileCount'))$('#fileCount').textContent=workDoc.files.length+'개';$('#files').innerHTML=workDoc.files.map((a,i)=>`<div class="entry"><span class="grow">${E(a.name)} · ${money(a.size)} B</span>${btn('다운로드',`fileDraft(${i})`)}${btn('삭제',`removeFile(${i})`)}</div>`).join('')}
 function fileDraft(i){let a=workDoc.files[i];download(new Blob([Uint8Array.from(atob(a.data),c=>c.charCodeAt(0))]),a.name)}
 async function attach(files){let d=workDoc,add=[...files];if(busy)return
 if([...d.files,...add].reduce((s,f)=>s+f.size,0)>1048576)return alert('합계 1MB를 초과합니다.')

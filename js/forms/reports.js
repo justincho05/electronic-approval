@@ -36,6 +36,7 @@ $('#plusGuest').onclick=()=>{rows.push(['','','']);draw();dirty=true};draw()
 }
 
 function setupReport(kind,block){
+  reportTools.setup()
   const info=document.createElement('details')
   info.className='reportRequirements'
   const required=['제목','결재라인']

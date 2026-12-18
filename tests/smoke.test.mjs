@@ -305,3 +305,20 @@ test('기존 지출 양식 ID와 전용 도구 범위 유지', () => {
   assert.doesNotMatch(run('financeX(7)'), /financeExcel/);
   assert.match(run('financeX(7)'), /지급정보/);
 });
+
+test('지출 증빙은 본인 문서에서 종류별로 조회하고 동일한 복사 행은 한 번만 표시한다', () => {
+  const run = load();
+  run(`
+    const example={증빙:'법인카드',증빙번호:'SAMPLE',공급가액:3000,부가세:300}
+    const source={...blank(6),id:100,erp:{costs:[example]}}
+    db.docs=[source,{...source,id:101,owner:1},{...source,id:102,kind:2}]
+    workDoc={...blank(6),erp:{costs:[]}}
+  `);
+  assert.equal(run("formDialogs.proofRows('법인카드').length"), 1);
+  assert.equal(run("formDialogs.proofRows('법인카드')[0].tags[0]"), '미반영');
+  assert.equal(run("formDialogs.proofRows('현금영수증').length"), 0);
+  run('workDoc.erp.costs.push({...example,attachments:[]})');
+  assert.equal(run("formDialogs.proofRows('법인카드').length"), 1);
+  assert.equal(run("formDialogs.proofRows('법인카드')[0].tags[0]"), '반영완료');
+  assert.equal(run("forms.filter(f=>formDialogs.report(f.id)).map(f=>f.id).join(',')"), '0,3,4,9,10,11');
+});

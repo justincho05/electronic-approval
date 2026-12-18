@@ -61,16 +61,7 @@ dirty=true;costView()
 if(action!=='del'){for(let i of a)all('[name="chooseCost"]')[i].checked=true;syncRows('chooseCost')}
 }
 
-function chooseProof(t){
-let rows=workDoc.erp.costs
-let records=rows.filter(r=>r.증빙===t&&r.증빙번호).map(r=>({...r}))
-let source=db.docs.filter(d=>d.owner===me&&d.id!==workDoc.id&&finance.includes(d.kind)).flatMap(d=>d.erp?.costs||[]).filter(r=>r.증빙===t)
-let choices=[...records,...source].map((r,id)=>({id,name:`${r.증빙일자} · ${r.거래처||''} · ${money(financeSum(r))}원 · ${r.증빙번호||''}`,group:'내 문서'}))
-choose(t+' 내역 · 로컬 문서에서 복사',choices,[],a=>{
-if(!a.length)return
-activeCost=rows.length;rows.push(...a.map(i=>({...structuredClone([...records,...source][i]),attachments:[]})));costView()
-})
-}
+function chooseProof(t){formDialogs.proof(t)}
 function exportCost(){
 let keys=[...financeCols(workDoc.kind),...(workDoc.kind===7?[]:lineInfo(workDoc.kind))]
 let lines=[keys,...workDoc.erp.costs.map(r=>keys.map(k=>k==='합계액'?financeSum(r):r[k]??''))]
@@ -82,12 +73,12 @@ function financeLookups(row){
   const currency=$('#lineDetail [data-code="환종"]')
   account.insertAdjacentHTML('afterend','<button type="button" id="vendorAccount">거래처계좌번호</button>')
   $('#vendorAccount').onclick=()=>{
-    if(!row.거래처?.trim())return toast('먼저 해당 행의 거래처를 입력하세요.')
+    const vendor=row.거래처?.trim()
     const records=db.docs.filter(d=>d.owner===me&&finance.includes(d.kind)).flatMap(d=>d.erp?.costs||[])
-    const sources=[...workDoc.erp.costs,...records].filter(r=>r!==row&&r.거래처?.trim()===row.거래처.trim()&&r.계좌번호)
+    const sources=[...workDoc.erp.costs,...records].filter(r=>vendor&&r!==row&&r.거래처?.trim()===vendor&&r.계좌번호)
     const unique=[...new Map(sources.map(r=>[JSON.stringify([r.은행,r.계좌번호,r.예금주]),r])).values()]
     const choices=unique.map((r,id)=>({id,name:[r.은행,r.계좌번호,r.예금주].filter(Boolean).join(' · ')}))
-    choose('거래처계좌번호 · 내 문서와 현재 작성 중인 다른 행',choices,[],([id])=>{
+    choose('거래처계좌코드도움 · 거래처정보 '+(vendor||'먼저 거래처를 입력하세요'),choices,[],([id])=>{
       if(id==null)return
       for(const key of ['은행','계좌번호','예금주'])row[key]=unique[id][key]??''
       selectCost(activeCost,true)
@@ -95,9 +86,28 @@ function financeLookups(row){
   }
   if(currency){
     currency.insertAdjacentHTML('afterend','<button type="button" id="currencyCode">환종코드도움</button>')
-    $('#currencyCode').onclick=()=>choose('환종코드도움',financeOptions('환종').map(id=>({id,name:id})),currency.value?[currency.value]:[],([value])=>{
-      currency.value=value||''
-      currency.dispatchEvent(new Event('input',{bubbles:true}))
-    },false)
+    $('#currencyCode').onclick=()=>formDialogs.code(currency,'환종',financeOptions('환종'))
+  }
+}
+
+function financeNavigate(reset){
+  if(busy)return
+  popup(`<h2>${reset?'다시쓰기':'문서목록'}</h2>
+    <p>수정한 내용이 저장되지 않습니다. ${reset?'신규작성 화면으로 이동하시겠습니까?':'계속 진행하시겠습니까?'}</p>
+    <div class="row"><button onclick="modal.close()">취소</button><button class="primary" id="financeProceed">확인</button></div>`)
+  $('#financeProceed').onclick=()=>{
+    if(busy)return
+    dirty=false
+    modal.close()
+    if(reset)edit(workDoc.kind)
+    else{
+      const kind=workDoc.kind
+      go(16)
+      $('#more').hidden=false
+      const field=all('#more select').find(el=>el.options.length===forms.length+1 && el.options[kind+1].text===formTitle(kind))
+      if(field)field.value=String(kind)
+      filter.kind=String(kind)
+      rows()
+    }
   }
 }
