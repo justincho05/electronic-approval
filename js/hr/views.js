@@ -1,0 +1,104 @@
+// 임직원 조회와 개인 조회에서 노출하는 항목을 각각 명시한다.
+const hrViews = (() => {
+  const employeeRows = [
+    ['사원코드','사원명','소속','프로젝트'],
+    ['내·외국인 구분','성별','입사일자','퇴사일자'],
+    ['생년월일','양·음력구분','직급','직책'],
+    [['주소',2],'전화번호','핸드폰번호'],
+    [['상세주소',2],'비상연락망(HP)','이메일'],
+    ['채용구분','입사구분','병역구분','병역기간'],
+    ['취미','특기','보훈구분','보훈관계']
+  ]
+  const privateRows = [
+    ['사원코드','사원명','소속','프로젝트'],
+    ['내·외국인 구분','주민등록번호','생년월일','양·음력구분'],
+    ['성별','외국인등록번호','전화번호','핸드폰번호'],
+    [['주소',2],'비상연락망(HP)','이메일'],
+    ['채용구분','입사구분','병역구분','복무기간포함'],
+    ['취미','특기','세대주여부','장애인구분'],
+    ['종교','직급','국적(관리용)','거주지구분'],
+    ['직책','직무','국적(신고용)','거주지국']
+  ]
+  const profileRows = [
+    ['프로필','사인'], ['프로필명','사진명'], ['로그인ID','메일아이디'],
+    ['로그인 비밀번호','결재 비밀번호'], ['성별','사용언어'], ['개인메일','휴대전화'],
+    ['전화번호(집)','비상연락망(HP)'], [['개인주소',2]], ['생년월일','결혼기념일'],
+    ['기본로그인회사설정','로그인기본페이지설정'], [['SNS',2]], [['커리어',2]]
+  ]
+  const empty = () => `<div class="hr-empty">${ic('file',32)}<span>데이터가 존재하지 않습니다.</span></div>`
+  function fields(rows, data) {
+    return `<dl class="hr-fields" style="--hr-columns:${rows[0].length}">${rows.flatMap(row=>row.map(field=>{
+      const [label,span] = Array.isArray(field) ? field : [field,1]
+      return `<div class="${span>1?'hr-wide':''}"><dt>${label}</dt><dd>${E(data[label] || '—')}</dd></div>`
+    })).join('')}</dl>`
+  }
+  function summary(p) {
+    const state = hrRecords.status.find(([code])=>code===p.status)?.[1]
+    const phone = '<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 3h4l2 5-3 3c1.5 3 3 4.5 6 6l3-3 5 2v4C13 24 0 11 4 3Z"/></svg>'
+    const item = (label, value, icon) => `<span>${icon==='phone'?phone:ic(icon,15)}<span class="hr-label">${label} </span>${E(value || '—')}</span>`
+    return `<div class="hr-summary">
+      <div class="hr-photo">${ic('user',42)}</div>
+      <div><b>${E(p.name+' '+p.role)}</b><div>주식회사 아네시 · ${E(p.site)} · ${E(p.team)}</div>
+        <div>${E(p.start)} ~ ${E(state)} 중</div><small>(${hrRecords.tenure(p.start,today())} 재직 중)</small></div>
+      <div class="hr-contact">
+        ${item('사원코드',p.code,'user')}${item('생년월일',p.info.생년월일,'date')}
+        ${item('휴대전화',p.info.핸드폰번호,'phone')}${item('직급',p.role,'bag')}
+        ${item('전화번호',p.info.전화번호,'phone')}${item('주소',p.info.주소,'file')}
+      </div>
+    </div>`
+  }
+  function tabs(labels, active) {
+    return `<div class="hr-tabs">${labels.map(name=>
+      `<button type="button" data-tab="${name}" aria-pressed="${active===name}">${name}</button>`).join('')}</div>`
+  }
+  function profile(p) {
+    return `<h2>기본정보</h2>${fields(profileRows,{
+      프로필:'기본 이미지', 프로필명:p.name, 로그인ID:p.code, 메일아이디:p.email, 사용언어:'한국어',
+      '로그인 비밀번호':'체험판 미사용', '결재 비밀번호':'체험판 미사용',
+      기본로그인회사설정:'주식회사 아네시', 로그인기본페이지설정:'결재 HOME'
+    })}<h2>개인공유문서</h2><div class="hr-files">업로드된 파일이 없습니다.</div>`
+  }
+  const groups = name => name==='상벌관리' ? ['포상','징계'] : [name]
+  function overview(p) {
+    const records = hrRecords.history(p)
+    return summary(p)+`<div class="hr-cards">${hrRecords.cards.map(name=>{
+      const rows = groups(name).flatMap(n=>records[n] || [])
+      return `<div class="hr-card">
+        <button type="button" data-section="${name}" aria-label="${name} 상세보기">
+          <b>${name}</b><span>${rows.length}건</span>${ic('folder',16)}
+        </button>
+        ${rows.length ? rows.map(r=>`<p>${E(r.제목 || r.교육명)}<small>${E(r.발령일자 || r.시작일)}</small></p>`).join('') : empty()}
+      </div>`
+    }).join('')}</div>`
+  }
+  function table(name, rows=[]) {
+    const titles = hrRecords.columns[name].split(' ')
+    return `<h2>${ic('file',18)} ${name}</h2><div class="hr-scroll">
+      <table aria-label="${name}"><thead><tr>${titles.map(c=>`<th scope="col">${c}</th>`).join('')}</tr></thead>
+      <tbody>${rows.map(r=>`<tr>${titles.map(c=>`<td>${E(r[c] ?? '—')}</td>`).join('')}</tr>`).join('')}</tbody></table>
+    </div>${rows.length?'':empty()}`
+  }
+  function detail(p, personal, section='인적사항') {
+    const allowed = personal ? hrRecords.sections : ['인적사항']
+    if (!allowed.includes(section)) section='인적사항'
+    const icons = {인적사항:'user', 가족:'tree', 학력:'bag', 경력:'bag', 자격면허:'check', 외국어:'grid',
+      동호회:'user', 인사고과:'check', 상벌관리:'star', 인사발령:'tree', 교육관리:'pen', 출장:'bag',
+      추천:'user', 저축:'date', 대출:'date', 보증보험:'check', 인보증:'user', 퇴직정산:'date'}
+    const buttons = allowed.map(name=>`<button type="button" data-section="${name}" aria-pressed="${section===name}">
+      ${ic(icons[name] || 'file',17)}${name}</button>`).join('')
+    const records = personal ? hrRecords.history(p) : {}
+    const content = section==='인적사항'
+      ? `<h2>${ic('user',18)} 인적사항</h2>${fields(personal?privateRows:employeeRows,p.info)}`
+      : groups(section).map(n=>table(n,records[n])).join('')
+    return `<div class="hr-sections">${buttons}</div>${content}`
+  }
+  function employee(p, tab) {
+    return summary(p)+tabs(['기본정보','상세정보'],tab)+
+      (tab==='기본정보' ? `<div class="hr-basic">${empty()}</div>` : detail(p,false))
+  }
+  function personal(p, tab, section) {
+    return tabs(['사용자기본정보','인사정보조회','상세정보'],tab)+
+      (tab==='사용자기본정보' ? profile(p) : tab==='인사정보조회' ? overview(p) : detail(p,true,section))
+  }
+  return {empty, employee, personal}
+})()

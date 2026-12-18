@@ -1,0 +1,70 @@
+const hrInfo = (() => {
+  function open(personal=false) {
+    if (!leave()) return
+    dirty=false
+    workDoc=null
+    view='hr'
+    document.body.classList.remove('fold')
+    chrome()
+    const title = personal ? '개인인사정보조회' : '인사정보조회'
+    $('aside .blue strong').textContent = '임직원업무관리'
+    $('aside .tree').innerHTML = `
+      ${btn(ic('grid')+'결재 HOME','go()','root')}
+      <details open><summary>${ic('user')}마이페이지</summary>
+        <details open class="hr-branch"><summary>내정보관리</summary>
+          ${btn('개인인사정보조회','hrInfo.open(true)','child'+(personal?' on':''))}
+        </details>
+      </details>
+      <details open><summary>${ic('folder')}인사관리</summary>
+        <details open class="hr-branch"><summary>인사정보</summary>
+          ${btn('인사정보조회','hrInfo.open()','child'+(personal?'':' on'))}
+        </details>
+      </details>`
+    app.innerHTML = `<div class="heading"><h1>${title}</h1><div class="grow"></div>
+      <small class="hr-demo">체험판 · 가상 사용자 본인 조회</small></div><div class="hr-work"></div>`
+    const root = app.querySelector('.hr-work')
+    if (personal) personalView(root)
+    else hrDirectory.mount(root)
+    window.scrollTo(0,0)
+  }
+
+  function personalView(root) {
+    const person = hrRecords.visible()[0]
+    let tab='사용자기본정보', section='인적사항'
+    root.innerHTML = `<div class="hr-locked">${ic('user',32)}
+      <p>사용자 확인 후 개인정보를 조회할 수 있습니다.</p>
+      <button type="button">사용자 확인</button></div>`
+    function draw() {
+      if (person.id!==me || !root.isConnected) return
+      root.innerHTML=hrViews.personal(person,tab,section)
+    }
+    function verify() {
+      modal.innerHTML = `<div class="hr-check">
+        <span>${ic('user',25)}</span><h2>가상 사용자 확인</h2>
+        <p>${E(person.name)} · ${E(person.team)}</p>
+        <p>체험판은 비밀번호 없이 예시 정보만 표시합니다.</p>
+        <footer><button type="button" data-cancel>취소</button>
+          <button type="button" class="primary" data-accept>확인</button></footer></div>`
+      modal.querySelector('[data-cancel]').onclick = ()=>modal.close()
+      modal.querySelector('[data-accept]').onclick = ()=>{
+        modal.close()
+        draw()
+        root.onclick = event=>{
+          const button = event.target.closest('[data-tab],[data-section]')
+          if (!button) return
+          const fromCard = !!button.closest('.hr-card')
+          if (button.dataset.tab) tab=button.dataset.tab
+          else {section=button.dataset.section;tab='상세정보'}
+          draw()
+          if (fromCard) window.scrollTo(0,0)
+          const active = button.dataset.tab ? '.hr-tabs' : '.hr-sections'
+          root.querySelector(active+' [aria-pressed="true"]')?.focus({preventScroll:true})
+        }
+      }
+      modal.showModal()
+    }
+    root.querySelector('button').onclick=verify
+    verify()
+  }
+  return {open}
+})()

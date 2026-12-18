@@ -1,0 +1,96 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { test } from 'node:test'
+import { createContext, runInContext } from 'node:vm'
+
+// 실제 시작 파일과 동일한 스크립트 순서. 조회 중 저장 시도를 허용하지 않는다.
+function load() {
+  const read = file => readFileSync(new URL('../'+file,import.meta.url),'utf8')
+  const nodes = new Map()
+  const document = {
+    body:{classList:{remove(){},toggle(){}}},
+    querySelector(selector) {
+      if (!nodes.has(selector)) nodes.set(selector,{addEventListener(){}})
+      return nodes.get(selector)
+    }
+  }
+  const context = createContext({
+    document, window:{}, structuredClone,
+    localStorage:{getItem:()=>null,setItem:()=>assert.fail('조회에서는 저장하지 않습니다.')}
+  })
+  for (const [,path] of read('index.html').matchAll(/<script src="([^"]+)"/g))
+    runInContext(read(path), context, {filename:path})
+  return source => runInContext(source,context)
+}
+
+test('기존 문서와 사용자 목록을 바꾸지 않고 현재 사용자만 조회한다',()=>{
+  const run=load()
+  assert.match(run("$('aside').innerHTML"), /hrInfo.open/)
+  const before=run('JSON.stringify({db,users,dept})')
+  run('const first=hrRecords.visible()[0]; me=4')
+  assert.equal(run('hrRecords.visible().length'),1)
+  assert.equal(run('hrRecords.visible()[0].id'),4)
+  assert.equal(run("hrRecords.find(hrRecords.visible(),first.code)"),undefined)
+  assert.equal(run("hrRecords.find(hrRecords.visible(),first.name)"),undefined)
+  assert.equal(run("hrRecords.find(hrRecords.visible(),'demo005').name"),'김하늘')
+  assert.equal(run("hrRecords.find(hrRecords.visible(),' 하늘 ').id"),4)
+  assert.equal(run('JSON.stringify({db,users,dept})'),before)
+})
+
+test('다중 선택은 같은 조건 내에서 합집합, 다른 조건 사이에서 교집합이다',()=>{
+  const run=load()
+  run('const people=hrRecords.visible(), filters=hrRecords.filters(people)')
+  assert.equal(run('filters.map(f=>f.name).join()'),'사업장,부서,사원,고용형태,재직구분')
+  assert.equal(run("hrRecords.query(people,{type:['005','001'],status:['J01']}).length"),1)
+  assert.equal(run("hrRecords.query(people,{type:['001'],status:['J03']}).length"),0)
+  assert.equal(run("hrRecords.query(people,{site:['본사'],team:['다른 부서']}).length"),0)
+  assert.equal(run("hrRecords.query(people,{site:[],team:[],code:[]}).length"),1)
+  run("const sample=[{name:'가',code:'B'},{name:'나',code:'A'}]")
+  assert.equal(run("hrRecords.query(sample,{},'code')[0].name"),'나')
+  assert.equal(run("hrRecords.query(sample,{},'name')[0].name"),'가')
+})
+
+test('임직원 화면은 개인 전용 분류와 식별 항목을 표시하지 않는다',()=>{
+  const run=load()
+  run("const p=hrRecords.visible()[0]; p.info.주민등록번호='개인전용';p.name='<b>예시</b>'")
+  assert.match(run("hrViews.employee(p,'기본정보')"),/데이터가 존재하지 않습니다/)
+  const screen=run("hrViews.employee(p,'상세정보')")
+  assert.match(screen,/인적사항/)
+  assert.match(screen,/&lt;b&gt;예시&lt;\/b&gt;/)
+  assert.doesNotMatch(screen,/개인전용|주민등록번호|외국인등록번호|인사고과|계좌번호|퇴직정산/)
+  assert.equal(run("hrRecords.tenure('2024-01-01','2025-03-08')"),'1년 2개월 7일')
+})
+
+test('개인용 기본정보·요약 카드와 19개 상세 항목의 표 구성이 연결된다',()=>{
+  const run=load()
+  run('const p=hrRecords.visible()[0]')
+  const profile=run("hrViews.personal(p,'사용자기본정보')")
+  assert.match(profile,/개인공유문서/)
+  assert.doesNotMatch(profile,/<input|<textarea/)
+  const cards=run("hrViews.personal(p,'인사정보조회')")
+  const sections=run('hrRecords.sections')
+  assert.equal(sections.length,19)
+  assert.equal((cards.match(/class="hr-card"/g) || []).length,9)
+  for (const name of run('hrRecords.cards')) {
+    assert.ok(sections.includes(name))
+    assert.ok(cards.includes('data-section="'+name+'"'))
+  }
+  for (const name of sections) {
+    const html=run("hrViews.personal(p,'상세정보',"+JSON.stringify(name)+")")
+    assert.ok(html.includes('data-section="'+name+'" aria-pressed="true"'))
+    if (name==='인적사항') assert.match(html,/사원코드/)
+    else if (name==='상벌관리') assert.match(html,/포상명.*징계명/s)
+    else assert.ok(html.includes('<table aria-label="'+name+'">'))
+    assert.doesNotMatch(html,/undefined|<input/)
+  }
+  assert.match(run("hrViews.personal(p,'상세정보','교육관리')"),/업무 시스템 안내/)
+  assert.match(run("hrViews.personal(p,'상세정보','인사발령')"),/입사 발령/)
+})
+
+test('기존 문서에서 이탈을 취소하거나 처리 중이면 인사정보 화면을 열지 않는다',()=>{
+  const run=load()
+  run('workDoc=blank();dirty=true;view=-1;const original=workDoc;const confirm=()=>false;hrInfo.open()')
+  assert.equal(run('workDoc===original && dirty && view===-1'),true)
+  run('dirty=false;busy=true;hrInfo.open(true)')
+  assert.equal(run('workDoc===original && view===-1'),true)
+})
