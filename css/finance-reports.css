@@ -1,0 +1,10 @@
+.reportRequirements{margin:12px 0;border:1px solid #d9e2ec;border-radius:5px;color:#304563;font-size:13px}
+.reportRequirements summary{cursor:pointer;padding:10px 12px;background:#f6f9fc;font-weight:600}
+.reportRequirements div,.moduleWrite .financeTools,.moduleWrite .financeTools>div{display:flex;align-items:center;flex-wrap:wrap;gap:5px}
+.reportRequirements div{padding:10px}
+.reportRequirements span{padding:4px 8px;background:#edf4ff;color:#23518b;border-radius:4px}
+.sheet .meta #memo{width:100%;resize:vertical;min-height:36px}
+.moduleWrite .financeTools{justify-content:space-between}
+.moduleWrite .financeTools>div{max-width:100%}
+#tripElapsed{white-space:normal}
+#sheetResult{overflow-wrap:anywhere}
