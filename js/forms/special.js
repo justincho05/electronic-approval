@@ -50,7 +50,7 @@ top.querySelector('.row').insertAdjacentHTML('afterbegin',btn('부서 근태일�
 }
 $('#moduleContent').append(block)
 block.innerHTML=hr?hrX(k):financeX(k)
-if(cost){$('#xTitle').append($('#subject'));activeCost=0;if(!d.erp.costs.length&&isNew){addCost();dirty=false}else costView()}
+if(cost){top.querySelector('.row').insertAdjacentHTML('afterbegin',btn('다시쓰기','edit(workDoc.kind)'));$('#xTitle').append($('#subject'));activeCost=0;if(!d.erp.costs.length&&isNew){addCost();dirty=false}else costView()}
 if(hr){planView();$('#subject').value||=formTitle(k)+' · '+users[me]}
 let more=document.createElement('details');more.className='approvalMore';more.innerHTML='<summary>결재선 · 참조 · 문서 설정 및 파일 첨부</summary>'
 block.after(more);more.append($('#app .split'));$('.routepanel').open=true
@@ -67,6 +67,7 @@ if(hr||cost){if(cost)$('#titlebox').parentElement.hidden=true;for(let el of s.qu
 if(k===0)s.querySelector('p.sub')?.remove()
 if(k===4||k===5||k>=8&&k<=12)$('#body').dataset.hint='추가 사항 (선택)'
 block.addEventListener('input',updateX);updateX()
+if([0,3,4,9,10,11].includes(k))setupReport(k,block)
 if(hr||cost){let menu=$('.moduleNav>div'),item=menu.querySelector('.on');if(menu.scrollWidth>menu.clientWidth)menu.scrollLeft=item.offsetLeft-menu.offsetLeft-10}
 }
 

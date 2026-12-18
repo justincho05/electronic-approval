@@ -34,3 +34,41 @@ tr.querySelector('button:last-child').onclick=()=>{rows.splice(i,1);dirty=true;d
 }
 $('#plusGuest').onclick=()=>{rows.push(['','','']);draw();dirty=true};draw()
 }
+
+function setupReport(kind,block){
+  const info=document.createElement('details')
+  info.className='reportRequirements'
+  const required=['제목','결재라인']
+  if(requiresCC.includes(kind))required.push('수신참조')
+  if(kind===0||kind===3)required.push('본문')
+  for(const el of block.querySelectorAll('[required]'))required.push(el.dataset.x)
+  info.innerHTML='<summary>양식필수정보</summary><div>'+required.map(x=>'<span>'+E(x)+' 필수</span>').join('')+'</div>'
+  block.before(info)
+  if(kind===0||kind===3){
+    const memo=$('#memo')
+    const row=$('.meta').insertRow()
+    row.innerHTML='<th>'+(kind===3?'기타':'비고')+'</th><td></td>'
+    memo.parentElement.hidden=true
+    memo.setAttribute('aria-label',row.cells[0].textContent)
+    row.cells[1].append(memo)
+  }
+  if(kind===4){
+    X('종료시간').after(Object.assign(document.createElement('output'),{id:'tripElapsed'}))
+    const refresh=()=>{
+      const a=X('시작시간').value,b=X('종료시간').value
+      const minutes=t=>Number(t.slice(0,2))*60+Number(t.slice(3,5))
+      $('#tripElapsed').textContent='소요시간 '+(!a||!b?'—':b<=a?'시간을 확인하세요':hoursLabel(minutes(b)-minutes(a)))
+    }
+    block.addEventListener('input',refresh)
+    refresh()
+  }
+  if(kind===10){
+    const refresh=()=>{
+      const category=block.querySelector('[name="r내용"]:checked')?.value
+      X('발생일').closest('.xrow').querySelector('b').textContent=category+' 발생일'
+      X('발생시간').closest('.xrow').querySelector('b').textContent=category+' 발생시간'
+    }
+    block.addEventListener('input',refresh)
+    refresh()
+  }
+}

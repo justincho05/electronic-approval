@@ -276,3 +276,32 @@ test('근무일대체의 휴일근무와 대체휴무는 한 항목으로만 취
   assert.equal(run("attendanceCancel.available(get(workDoc.id))[0].date"), '2026-12-26');
   assert.match(run('attendanceCancel.summary(get(cancel.id))'), /2026-12-21/);
 });
+
+test('지출 엑셀 열 순서, 금액, 날짜, 계좌번호와 합계 재계산', () => {
+  const run = load();
+  run(`
+    const sheetKeys = [...financeCols(6), ...lineInfo(6)]
+    const sheetRow = {공급가액:'10,000',부가세:'1000',합계액:'1',계좌번호:'00123',증빙일자:'2026-02-28'}
+    const parseSheet = (data, kind=6) => financeExcel.parseRows(kind, [sheetKeys, sheetKeys.map(k=>data[k]||'')])[0]
+  `);
+  assert.equal(run('financeSum(parseSheet(sheetRow))'), 11000);
+  assert.equal(run('parseSheet(sheetRow).계좌번호'), '00123');
+  assert.equal(run('parseSheet({...sheetRow,증빙일자:"45658"}).증빙일자'), '2025-01-01');
+  assert.throws(() => run('parseSheet(sheetRow,14)'), /열 순서/);
+  assert.throws(() => run('parseSheet({...sheetRow,공급가액:"1,00"})'), /공급가액/);
+  assert.throws(() => run('parseSheet({...sheetRow,증빙일자:"2026-02-29"})'), /증빙일자/);
+  assert.throws(() => run('parseSheet({...sheetRow,증빙:"잘못된 값"})'), /증빙/);
+  assert.throws(() => run('financeExcel.parseRows(6,[sheetKeys])'), /추가할 지출내역/);
+});
+
+test('기존 지출 양식 ID와 전용 도구 범위 유지', () => {
+  const run = load();
+  run('workDoc={erp:{data:{}}}');
+  for (const kind of [6,14,15]) {
+    assert.match(run(`financeX(${kind})`), /financeExcel.menu/);
+    assert.match(run(`financeX(${kind})`), /CSV 저장/);
+    assert.equal(run(`lineInfo(${kind}).includes("환종")`), kind !== 6);
+  }
+  assert.doesNotMatch(run('financeX(7)'), /financeExcel/);
+  assert.match(run('financeX(7)'), /지급정보/);
+});
