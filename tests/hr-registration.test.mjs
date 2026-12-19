@@ -1,0 +1,128 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { test } from 'node:test'
+import { createContext, runInContext } from 'node:vm'
+
+function setup() {
+  const read=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8')
+  const nodes=new Map(), storage=new Map()
+  const document={
+    body:{classList:{remove(){},toggle(){}}},
+    querySelector(k) {
+      if (!nodes.has(k)) nodes.set(k,{addEventListener(){}})
+      return nodes.get(k)
+    }
+  }
+  const context=createContext({document,window:{},structuredClone,
+    localStorage:{getItem:k=>storage.get(k) ?? null,setItem:(k,v)=>{
+      assert.equal(k,'annecy.hr.registration.v1')
+      storage.set(k,v)
+    }}
+  })
+  for (const [,path] of read('index.html').matchAll(/<script src="([^"]+)"/g))
+    runInContext(read(path),context,{filename:path})
+  const run=source=>runInContext(source,context)
+  run(`const data=hrRegistrationData, fields=hrRegistrationFields, snap=data.read()
+    const row=structuredClone(snap.state.rows[0]), before=JSON.stringify({db,users,dept})`)
+  return run
+}
+
+test('인사팀 체험 사용자만 저장하고 변경 전후를 사원별로 기록한다',()=>{
+  const run=setup()
+  run("row.사원명='가상사원';row.직무='기획';row.주시간='20'")
+  assert.throws(()=>run('data.save(snap,row)'),/인사팀/)
+  assert.equal(run('data.read().raw'),null)
+  run('me=data.admin')
+  assert.equal(run('data.save(snap,row)'),true)
+  assert.equal(run('data.save(snap,row)'),false)
+  assert.equal(run('data.read().state.logs.length'),1)
+  assert.equal(run('snap.state.logs[0].changes.map(c=>c.field).sort().join()'),'사원명,주시간,직무')
+  assert.equal(run('snap.state.logs[0].changes[0].before'),'한봄')
+  assert.equal(run('snap.state.logs[0].changes[0].after'),'가상사원')
+  assert.equal(run('data.read().state.rows[0].주시간'),'20')
+  assert.equal(run('JSON.stringify({db,users,dept})===before'),true)
+})
+
+test('관리자 변경은 본인 조회에만 반영하고 관리용 정보와 다른 사원을 노출하지 않는다',()=>{
+  const run=setup()
+  run("me=data.admin;row.사원명='<가상>';row.부서='기획실';row.담당업무='관리자용';data.save(snap,row)")
+  assert.equal(run("hrRecords.visible().some(p=>p.name==='<가상>')"),false)
+  run('me=0;const shown=hrRecords.visible()')
+  assert.equal(run('shown.length'),1)
+  assert.equal(run('shown[0].team'),'기획실')
+  assert.doesNotMatch(run('JSON.stringify(shown)'),/관리자용|사원시퀀스|출입카드번호/)
+  assert.match(run("hrViews.employee(shown[0],'상세정보')"),/&lt;가상&gt;/)
+  assert.doesNotMatch(run('fields.draw(row,snap.state,0)'),/<가상>|type="file"/)
+  assert.match(run('fields.draw(row,snap.state,0)'),/<select [^>]+name="주민등록번호"/)
+})
+
+test('같은 사원 중복 생성과 다른 창의 수정 덮어쓰기, 잘못된 원본 저장을 막는다',()=>{
+  const run=setup()
+  run('me=data.admin;const other=data.read()')
+  assert.throws(()=>run('data.save(snap,row,true)'),/사원코드/)
+  assert.throws(()=>run("data.save(snap,{...row,사원시퀀스:'HR-0002'})"),/사원시퀀스/)
+  run("row.직급='과장';data.save(snap,row)")
+  assert.throws(()=>run("row.직급='대리';data.save(other,row)"),/다른 창/)
+  assert.equal(run('data.read().state.rows[0].직급'),'과장')
+  run("localStorage.setItem('annecy.hr.registration.v1','{}')")
+  assert.throws(()=>run('data.read()'),/형식/)
+  assert.equal(run("localStorage.getItem('annecy.hr.registration.v1')"),'{}')
+})
+
+test('신규 사원 필수 항목, 퇴사일 검증과 조회 기준이 연결된다',()=>{
+  const run=setup()
+  run('me=data.admin;const fresh=data.blank(snap.state.rows.length+1)')
+  assert.throws(()=>run('data.save(snap,fresh,true)'),/사원명/)
+  assert.throws(()=>run("fresh.사원명='사원 예시'; data.save(snap,fresh,true)"),/부서/)
+  run("fresh.부서='인사팀';data.save(snap,fresh,true);fields.assign(fresh,'퇴사일','2020-01-01')")
+  assert.throws(()=>run('data.save(snap,fresh)'),/퇴사일/)
+  run(`fields.assign(fresh,'퇴사일',today());data.save(snap,fresh)
+    const lookup=status=>hrRegistrationList.query(snap.state.rows,{status,filters:{부서:['인사팀']},term:'예시'},[])`)
+  assert.equal(run("lookup('퇴직')[0].사원코드"),'DEMO008')
+  assert.equal(run("lookup('재직').length"),0)
+  run("fields.assign(fresh,'퇴사일','');data.save(snap,fresh)")
+  assert.equal(run("lookup('재직').length"),1)
+  assert.equal(run('users.length'),7)
+})
+
+test('다중 조건·기간·정렬은 원래 사원 순서를 유지한다',()=>{
+  const run=setup()
+  run(`const q={status:'전체',filters:{부서:['브랜드운영팀','기획실'],사업장:['본사']},date:'입사일',
+    from:'2024-01-01',to:'2024-02-28',term:'demo'}
+    const result=hrRegistrationList.query(snap.state.rows,q,[{key:'부서'},{key:'입사일',desc:true}])`)
+  assert.equal(run('result.map(p=>p.사원코드).join()'),'DEMO002,DEMO001')
+  assert.equal(run('snap.state.rows[0].사원코드'),'DEMO001')
+})
+
+test('계약직 대체 대상과 기간, 수습 지급율, 휴직 중복과 계약종료일을 검사한다',()=>{
+  const run=setup()
+  run(`const contract={시작일:'2024-02-01',종료일:'2024-04-30',고용목적:'육아휴직대체'}
+    row.계약=[contract]`)
+  assert.match(run('data.errors(row)[0].msg'),/대체대상자/)
+  run('contract.대체대상자=row.사원코드')
+  assert.match(run('data.errors(row)[0].msg'),/다른 사원/)
+  run("contract.대체대상자='DEMO002'")
+  assert.equal(run('data.errors(row).length'),0)
+  assert.equal(run("fields.value(row,'계약종료일')"),'2024-04-30')
+  assert.match(run("data.periodError('휴직',[contract,contract],row)"),/겹칩니다/)
+  assert.match(run("data.periodError('수습',[{...contract,지급율:'101'}],row)"),/지급율/)
+  assert.match(run("data.periodError('계약',[{시작일:'2999-01-01',종료일:'2999-02-01'}],row)"),/계약시작일/)
+  assert.equal(run("data.validDate('2025-02-29')"),false)
+})
+
+test('내외국인·결혼·근태 전환 시 종속 항목의 상태를 갱신한다',()=>{
+  const run=setup()
+  run(`fields.assign(row,'내외국인여부','외국인');row.결혼일='2025-01-01';fields.assign(row,'결혼여부','미혼')
+    fields.assign(row,'기타근무시간','기타근무')`)
+  assert.equal(run('row.주민등록번호+row.결혼일'),'')
+  assert.equal(run('data.errors(row)[0].k'),'근무시간코드')
+  run("fields.assign(row,'근태적용여부','미적용')")
+  assert.equal(run('row.출퇴근적용여부'),'미적용')
+  assert.equal(run('data.errors(row).length'),0)
+  assert.match(run('fields.draw(row,snap.state,2)'),/name="주시간"[^>]+disabled/)
+  run("fields.assign(row,'근태적용여부','적용');row.근무시간코드='6010';row.주분='60'")
+  assert.equal(run('data.errors(row)[0].k'),'주시간')
+  run("row.주분='30'")
+  assert.equal(run('data.errors(row).length'),0)
+  assert.ok(run("fields.draw(row,snap.state,2).includes(workday.hours('6010',today()).join(' ~ '))"))
+})

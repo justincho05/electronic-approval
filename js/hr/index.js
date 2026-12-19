@@ -1,12 +1,13 @@
 const hrInfo = (() => {
-  function open(personal=false) {
+  const register=()=>open(false,true)
+  function open(personal=false,registration=false) {
     if (!leave()) return
     dirty=false
     workDoc=null
     view='hr'
     document.body.classList.remove('fold')
     chrome()
-    const title = personal ? '개인인사정보조회' : '인사정보조회'
+    const title = registration ? '인사정보등록' : personal ? '개인인사정보조회' : '인사정보조회'
     $('aside .blue strong').textContent = '임직원업무관리'
     $('aside .tree').innerHTML = `
       ${btn(ic('grid')+'결재 HOME','go()','root')}
@@ -17,13 +18,15 @@ const hrInfo = (() => {
       </details>
       <details open><summary>${ic('folder')}인사관리</summary>
         <details open class="hr-branch"><summary>인사정보</summary>
-          ${btn('인사정보조회','hrInfo.open()','child'+(personal?'':' on'))}
+          ${btn('인사정보등록','hrInfo.register()','child'+(registration?' on':''))}
+          ${btn('인사정보조회','hrInfo.open()','child'+(personal||registration?'':' on'))}
         </details>
       </details>`
     app.innerHTML = `<div class="heading"><h1>${title}</h1><div class="grow"></div>
-      <small class="hr-demo">체험판 · 가상 사용자 본인 조회</small></div><div class="hr-work"></div>`
+      <small class="hr-demo">체험판 · ${registration?'인사팀 관리자':'가상 사용자 본인 조회'}</small></div><div class="hr-work"></div>`
     const root = app.querySelector('.hr-work')
-    if (personal) personalView(root)
+    if (registration) hrRegistration.mount(root)
+    else if (personal) personalView(root)
     else hrDirectory.mount(root)
     window.scrollTo(0,0)
   }
@@ -66,5 +69,5 @@ const hrInfo = (() => {
     root.querySelector('button').onclick=verify
     verify()
   }
-  return {open}
+  return {open,register}
 })()
