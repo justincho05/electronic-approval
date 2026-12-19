@@ -32,7 +32,7 @@ const hrRegistrationFields = (() => {
       ]],['근무정보',[
         ['고용형태',code],['직급',code],['직종',code],['직책',code],['급여형태',code],['직무',code],
         ['근무조',code],['담당업무'],['사업장',code],['부서',code],['프로젝트',code],['하위사업',code,!p.프로젝트],
-        ['분류코드',code],['퇴직사유',code,!p.퇴사일],['근태사용',fixed]
+        ['분류코드',code],['퇴직사유',code,!p.퇴사일],['근태사용',fixed],['부양가족수',fixed]
       ]],['부가정보',Array.from({length:6},(_,i)=>['사용자정의'+(i+1),code])]],
       [['근태정보',[
         ['사원코드',fixed],['사원시퀀스',fixed],['근태적용여부',yesNo],['출퇴근적용여부',yesNo,!active],

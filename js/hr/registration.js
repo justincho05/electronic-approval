@@ -1,17 +1,21 @@
 const hrRegistration = (() => {
   const data=hrRegistrationData, fields=hrRegistrationFields, dialogs=hrRegistrationDialogs
-  function mount(root) {
+  function access(root,title,reopen) {
     if (!data.isAdmin()) {
-      root.innerHTML=`<div class="hr-locked">${ic('user',32)}<h2>인사정보등록</h2>
+      root.innerHTML=`<div class="hr-locked">${ic('user',32)}<h2>${E(title)}</h2>
         <p>체험판에서 인사팀 역할로 가상 사원 정보를 관리할 수 있습니다.</p>
         <button type="button" class="primary">인사팀 가상 사용자로 전환</button></div>`
       root.querySelector('button').onclick=()=>{
         if (data.admin<0) return toast('인사팀 가상 사용자를 확인하세요.')
         me=data.admin
-        hrInfo.register()
+        reopen()
       }
-      return
+      return false
     }
+    return true
+  }
+  function mount(root) {
+    if (!access(root,'인사정보등록',hrInfo.register)) return
     let snapshot
     try {snapshot=data.read()}
     catch {root.textContent='저장된 인사정보를 읽을 수 없습니다. 브라우저 저장 상태를 확인하세요. 원본은 유지됩니다.';return}
@@ -142,5 +146,5 @@ const hrRegistration = (() => {
     }
     root.addEventListener('click',e=>{if (!menu.contains(e.target)) menu.open=false})
   }
-  return {mount}
+  return {mount,access}
 })()

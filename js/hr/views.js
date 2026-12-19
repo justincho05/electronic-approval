@@ -67,7 +67,7 @@ const hrViews = (() => {
         <button type="button" data-section="${name}" aria-label="${name} 상세보기">
           <b>${name}</b><span>${rows.length}건</span>${ic('folder',16)}
         </button>
-        ${rows.length ? rows.map(r=>`<p>${E(r.제목 || r.교육명)}<small>${E(r.발령일자 || r.시작일)}</small></p>`).join('') : empty()}
+        ${rows.length ? rows.map(r=>`<p>${E(r.제목 || r.교육명 || r.학교명 || r.직장명 || r.자격종류명 || r.외국어 || r.고과명 || r.포상명 || r.징계명 || r.출장국가 || name)}<small>${E(r.발령일자 || r.시작일 || r.입학일 || r.입사일 || r.취득일 || r.고과일 || r.포상일 || r.징계일)}</small></p>`).join('') : empty()}
       </div>`
     }).join('')}</div>`
   }

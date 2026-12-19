@@ -117,7 +117,7 @@ const hrRegistrationDialogs = (() => {
   }
   function display(v) {
     if (!Array.isArray(v)) return E(v || '—')
-    return v.map(r=>Object.entries(r).filter(([,x])=>x).map(([k,x])=>E(k)+' '+E(x)).join(' · ')).join('<br>') || '—'
+    return v.map(r=>Object.entries(r).filter(([k,x])=>x && !k.startsWith('_')).map(([k,x])=>E(k)+' '+E(x)).join(' · ')).join('<br>') || '—'
   }
   function history(state,p) {
     const logs=state.logs.filter(log=>log.code===p.사원코드)
@@ -165,5 +165,5 @@ const hrRegistrationDialogs = (() => {
       refresh()
     })
   }
-  return {lookup,periods,retire,annual,history,validate,codes,sort}
+  return {dialog,lookup,periods,retire,annual,history,validate,codes,sort}
 })()

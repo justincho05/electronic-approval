@@ -19,20 +19,20 @@ const hrRegistrationList = (() => {
       return a.사원코드.localeCompare(b.사원코드)
     })
   }
-  function mount(root,snapshot,select,current) {
+  function mount(root,snapshot,select,current,keys=filterKeys) {
     function filter(k) {
       return `<div class="hr-filter">${k}<button type="button" data-filter="${k}" aria-label="${k} 검색 조건">
         <span>${k}코드도움</span>${ic('grid',13)}</button></div>`
     }
     root.querySelector('.hr-filters').innerHTML=`<div class="hr-filterrow">
-      ${filterKeys.slice(0,3).map(filter).join('')}<div class="hr-actions">
+      ${keys.slice(0,3).map(filter).join('')}<div class="hr-actions">
       <button type="button" data-run aria-label="조회">${ic('search')}</button>
       <button type="button" data-more aria-label="상세 검색" aria-expanded="false">⌄</button></div></div>
       <div id="hr-extra" hidden>
-        <div class="hr-filterrow"><select name="date" aria-label="조회 기간 기준"><option>입사일</option>
+        <div class="hr-filterrow" ${keys===filterKeys?'':'hidden'}><select name="date" aria-label="조회 기간 기준"><option>입사일</option>
           <option>그룹입사일</option><option>퇴사일</option></select>
           <input type="date" name="from" aria-label="조회 시작일"> ~ <input type="date" name="to" aria-label="조회 종료일"></div>
-        <div class="hr-filterrow">${filterKeys.slice(3).map(filter).join('')}</div>
+        <div class="hr-filterrow">${keys.slice(3).map(filter).join('')}</div>
         <div class="hr-run"><button type="button" data-reset>초기화</button>
           <button type="button" data-run>${ic('search',14)} 조회</button></div>
       </div>`
@@ -150,7 +150,7 @@ const hrRegistrationList = (() => {
       }
     }
     run()
-    return {draw,customSort,saved,first:()=>shown[0],targets:()=>shown.filter(p=>!checked.size || checked.has(p.사원코드))}
+    return {draw,customSort,saved,marked:()=>shown.filter(p=>checked.has(p.사원코드)),first:()=>shown[0],targets:()=>shown.filter(p=>!checked.size || checked.has(p.사원코드))}
   }
   return {mount,query}
 })()
