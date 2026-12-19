@@ -52,8 +52,9 @@ const hrRecords = (() => {
   }
 
   // 회사 화면에서 확인된 조회 범위는 현재 사용자 한 명이다.
-  const visible = () => [hrRegistrationData.project(employee(me))]
-  function history(person) {
+  const visible = () => [hrCardData.project(hrRegistrationData.project(employee(me)))]
+  const history=person=>({...baseHistory(person),...hrCardData.history(person)})
+  function baseHistory(person) {
     return {
       인사발령:[{발령호수:'예시-01',발령일자:person.start,제목:'입사 발령',발령종목:'입사',
         발령내역:'신규 입사',발령후정보:person.team+' · '+person.role}],
@@ -86,5 +87,5 @@ const hrRecords = (() => {
       [p.name,p.code].some(v=>v.toLowerCase().includes(term)))
   }
 
-  return {sections, columns, cards, employment, status, employee, visible, history, filters, query, find, tenure}
+  return {sections, columns, cards, employment, status, employee, visible, history, baseHistory, filters, query, find, tenure}
 })()
