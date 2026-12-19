@@ -3,7 +3,7 @@ const hrDirectory = (() => {
   function choose(field, current, onConfirm) {
     const multiple = new Set(current)
     const key = field.value ?? 0
-    const label = field.title.replace('코드도움','')
+    const label = field.label ?? field.title.replace('코드도움','')
     modal.innerHTML = `<form class="hr-picker">
       <header><h2>${field.title}</h2><button type="button" data-close aria-label="닫기">×</button></header>
       <div class="hr-searchbox">
