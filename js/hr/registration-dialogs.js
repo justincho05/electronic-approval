@@ -49,7 +49,7 @@ const hrRegistrationDialogs = (() => {
       휴직:['시작일','종료일','휴직사유','비고'],수습:['시작일','종료일','지급율','근속포함','비고'],
       중도정산:['시작일','비고'],퇴직연금:['시작일','연금구분','비고']
     }[kind]
-    const choices={고용목적:['일반',...data.replacements],근속포함:['포함','미포함'],연금구분:['DB','DC','IRP']}
+    const choices={고용목적:['일반',...data.replacements,'프로젝트','단시간근로'],근속포함:['포함','미포함'],연금구분:['DB','DC','IRP']}
     const note=kind==='계약'?'계약 시작일은 '+data.contractLimit()+'까지 지정할 수 있습니다. ':''
     const form=dialog(titles[kind],`<p>${note}적용한 내역은 사원 정보를 저장할 때 기록됩니다.</p>
       <button type="button" data-add>＋ 행 추가</button><div class="hr-reg-periods"></div>`,()=>{
@@ -116,6 +116,7 @@ const hrRegistrationDialogs = (() => {
     input.oninput()
   }
   function display(v) {
+    if (v && typeof v==='object' && !Array.isArray(v)) return display([v])
     if (!Array.isArray(v)) return E(v || '—')
     return v.map(r=>Object.entries(r).filter(([k,x])=>x && !k.startsWith('_')).map(([k,x])=>E(k)+' '+E(x)).join(' · ')).join('<br>') || '—'
   }

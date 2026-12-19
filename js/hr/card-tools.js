@@ -36,7 +36,7 @@ const hrCardTools=(()=>{
     }).join('')
     if (!groups) return dialog('추가정보일괄삭제','<p>선택한 사원에게 삭제할 엑셀 자료가 없습니다. 직접 입력한 자료는 유지됩니다.</p>')
     dialog('추가정보일괄삭제',`<p>${people.map(label).join(', ')}</p>
-      <p>선택한 관리 항목 중 엑셀로 등록된 예시 행만 삭제합니다. 직접 입력하거나 부양가족에서 반영한 행은 유지됩니다.</p>
+      <p>선택한 관리 항목 중 엑셀로 등록된 행만 삭제합니다. 직접 입력·수정하거나 부양가족에서 반영한 행은 유지됩니다.</p>
       <div class="hc-checks">${groups}</div>`,form=>{
       const keys=selected(form,'remove')
       if (!keys.length) throw Error('삭제할 관리 항목을 선택하세요.')
@@ -131,7 +131,7 @@ const hrCardTools=(()=>{
     const model=printing(state), card=data.get(state,p)
     const pairs=(keys,row)=>keys.filter(k=>row[k]!=null && row[k]!=='').map(k=>
       `<span><b>${k}</b> ${E(row[k])}</span>`).join('')
-    const records={...card.rows,...data.queryRows(p)}
+    const records={...card.rows,...data.queryRows(p,state)}
     const parts=model.order.filter(g=>model.checked.includes(g) && data.enabled(state,g)).map(g=>{
       const body=data.groups[g]?pairs(data.groups[g].split(' '),g==='기본정보'?data.summary(p):card.info):
         data.names(g).map(name=>(records[name] || []).map(r=>`<div>${g===name?'':name+' · '}${pairs(data.columns[name],r)}</div>`).join('')).join('')
