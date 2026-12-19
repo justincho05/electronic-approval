@@ -138,3 +138,94 @@ test('모든 추가정보와 기타정보의 신규·변경 반영, 승인된 �
   assert.equal(run("card.removeImported(record(second),['경력']).rows.경력[0].인정일수"),731)
   assert.throws(()=>run('decide([[2,1]])'),/원본/)
 })
+
+test('이력의 변경없는 항목제외는 삭제·빈 값과 변경되지 않은 원래 값을 제외한다',()=>{
+  const run=setup()
+  run(`const removed=requests()[1].items[1]
+    const modified=rev.makeItem(state(),p(first),{group:'인적정보',values:{'메일(인사)':'',우편번호:'0'}})`)
+  assert.equal(run('rev.historyFields(removed,false).includes("직장명")'),true)
+  assert.equal(run('rev.historyFields(removed,true).length'),0)
+  assert.equal(run("rev.historyFields(modified,false).includes('사원명')"),true)
+  assert.equal(run('rev.historyFields(modified,true).join()'),'우편번호')
+  assert.equal(run("rev.changed(modified).includes('메일(인사)')"),true)
+  assert.equal(run("rev.historyFields(requests()[0].items[1],true).join()"),'성명,관계')
+})
+
+test('내외국인별 가상 번호만 허용하며 세대주여부는 인사기록카드에 반영한다',()=>{
+  const run=setup()
+  assert.throws(()=>run("submit({group:'인적정보',values:{주민등록번호:'직접 입력'}})"),/코드값/)
+  assert.throws(()=>run("submit({group:'인적정보',values:{외국인등록번호:'예시 DEMO001'}})"),/가상 예시/)
+  run(`const cfg=rev.defaults()
+    cfg.sections.인적정보.required.push('외국인등록번호','주민등록번호')
+    rev.configure(ss,cfg)
+    const entry={group:'인적정보',values:{내외국인여부:'외국인',세대주여부:'여'}}`)
+  assert.throws(()=>run('submit(entry)'),/외국인등록번호/)
+  run(`entry.values.외국인등록번호=rev.choices(state(),'인적정보','외국인등록번호',p(first))[1]
+    submit(entry);decide([[3,0]])`)
+  assert.equal(run('p(first).주민등록번호'),'')
+  assert.equal(run('p(first).외국인등록번호'), '마스킹 외국인 · HR-0001')
+  assert.equal(run('p(first).세대주여부'),undefined)
+  assert.equal(run("rev.current(state(),p(first),'인적정보').세대주여부"),'여')
+  assert.equal(run('record(first).info.세대주여부'),'여')
+  assert.equal(run('JSON.stringify({users,dept,db})===original'),true)
+})
+
+test('내국인 전환 시 기존 체류자격 해제를 미리 표시하고 신청 후 새로 입력된 자격은 덮어쓰지 않는다',()=>{
+  const run=setup()
+  run(`Object.assign(p(first),{내외국인여부:'외국인',주민등록번호:'',외국인등록번호:'예시 DEMO001',외국인체류자격:'D-10'})
+    const entry={group:'인적정보',values:{내외국인여부:'내국인'}}
+    submit(entry)`)
+  assert.equal(run("rev.changed(requests()[2].items[0]).includes('외국인체류자격')"),true)
+  assert.equal(run('p(first).외국인체류자격'),'D-10')
+  run('decide([[3,0]])')
+  assert.equal(run('p(first).외국인체류자격'),'')
+  assert.equal(run('p(first).외국인등록번호'),'')
+  run(`submit({group:'인적정보',values:{내외국인여부:'외국인'}})
+    decide([[4,0]])
+    submit(entry)
+    p(first).외국인체류자격='E-7'`)
+  assert.throws(()=>run('decide([[5,0]])'),/원본/)
+  assert.equal(run('p(first).외국인체류자격'),'E-7')
+  assert.equal(run('requests()[4].items[0].status'),'대기')
+})
+
+test('이전 설정과 기타정보 대기 건을 읽을 때 원본을 쓰지 않고 기존 이력과 승인 대상을 보존한다',()=>{
+  const run=setup()
+  run(`const cfg=state().review.settings
+    delete cfg.personalFieldsVersion
+    cfg.sections.인적정보.editable=['전화번호']
+    cfg.sections.기타정보.editable.push('세대주여부')
+    cfg.sections.기타정보.required.push('세대주여부')
+    const legacy=requests()[1].items[0]
+    legacy.before.세대주여부=''
+    legacy.after.세대주여부='부'
+    reg.write(ss,state())
+    const prior=ss.raw, next=rev.read(), fields=next.state.review.settings.sections`)
+  assert.equal(run('reg.read().raw===prior'),true)
+  assert.equal(run('fields.인적정보.editable.join()'),'전화번호,세대주여부')
+  assert.equal(run('fields.인적정보.required.join()'),'세대주여부')
+  assert.equal(run("fields.기타정보.editable.includes('세대주여부')"),false)
+  run("rev.decide(next,[[2,0]],'승인')")
+  assert.equal(run("card.get(next.state,rev.person(next.state,second)).info.세대주여부"),'부')
+  assert.equal(run("rev.historyFields(rev.read().state.review.requests[1].items[0],true).includes('세대주여부')"),true)
+})
+
+test('묶음 신청 검증과 인사기록 충돌 시 자동승인·대기 항목을 부분 저장하지 않는다',()=>{
+  const run=setup()
+  run(`const cfg=rev.defaults()
+    cfg.use=true;cfg.processor=second;cfg.sections.인적정보.auto=true
+    rev.configure(ss,cfg)
+    const initialReview=ss.raw
+    const change={group:'인적정보',values:{현주소:'가상시',세대주여부:'여'}}`)
+  assert.throws(()=>run("submit(change,{group:'경력',op:'신규',values:{직장명:'가상회사'}})"),/필수/)
+  assert.equal(run('reg.read().raw===initialReview'),true)
+  run(`cfg.use=false;rev.configure(ss,cfg)
+    submit(change)
+    const originalCard=record(first)
+    originalCard.info.세대주여부='부'
+    card.commit(ss,[{person:p(first),card:originalCard}],'카드 저장')`)
+  assert.throws(()=>run('decide([[3,0]])'),/원본/)
+  assert.equal(run('record(first).info.세대주여부'),'부')
+  assert.equal(run('p(first).현주소'),undefined)
+  assert.equal(run('requests()[2].items[0].status'),'대기')
+})

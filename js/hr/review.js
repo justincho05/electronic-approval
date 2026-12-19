@@ -9,13 +9,14 @@ const hrReview=(()=>{
   function value(i,k) {
     const a=i.before[k], b=i.after[k]
     if (i.op==='신규') return `<ins>${E(b || '—')}</ins>`
-    if (i.op==='삭제') return `<del class="hv-delete">${E(a || '—')}</del>`
+    if (i.op==='삭제') return `<span class="hv-delete">${E(a || '—')}</span>`
     if (a===b) return E(a || '—')
     return `<del>${E(a || '(미입력)')}</del><ins>${E(b || '(미입력)')}</ins>`
   }
   function table(r,g,indices) {
     const changes=new Set(indices.flatMap(n=>data.changed(r.items[n])))
-    const columns=data.fields(g).slice().sort((a,b)=>Number(changes.has(b))-Number(changes.has(a)))
+    const columns=[...new Set(indices.flatMap(n=>data.itemFields(r.items[n])))]
+      .sort((a,b)=>Number(changes.has(b))-Number(changes.has(a)))
     const head=['번호',check(`data-section="${g}"`,g+' 전체 선택',!indices.some(n=>data.pending(r.items[n]))),'신청구분','승인상태','첨부파일',...columns]
     return `<div class="hr-scroll"><table aria-label="${g} 변경신청"><thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr></thead>
       <tbody>${indices.map((n,idx)=>{
@@ -214,7 +215,8 @@ const hrReview=(()=>{
       if (task==='sample') dialogs.sample(snapshot,r?.code,id=>{
         active=id
         reset()
-        toast(data.waiting(current().r)?'가상 신청이 접수되었습니다.':'가상 신청이 자동승인되었습니다.')
+        const items=current().r.items, pending=items.filter(data.pending).length
+        toast('신청 '+items.length+'건 · 자동승인 '+(items.length-pending)+'건 · 대기 '+pending+'건')
       })
       if (task==='notice') dialog('메뉴공지',`<h3>인사정보변경승인</h3>
         <p>대기 항목이 하나라도 있으면 미확인으로 표시합니다. 대상자 체크 후 일괄 처리하거나 오른쪽에서 개별 항목을 선택하세요.</p>

@@ -8,16 +8,30 @@ const hrReviewData=(()=>{
   const groups=tabs.flatMap(parts)
   const statuses=['대기','승인','반려','자동승인']
   const table=g=>tabs.slice(2).includes(g)
+  const household='세대주여부'
+  const idTypes={주민등록번호:'내국인',외국인등록번호:'외국인'}
   const fields=g=>g===personal?
-    '사원코드 사원명 사원명(영문) 사원명(한자) 사원명(일본어) 사원명(중국어) 성별 생년월일 양음력 최종학력 결혼여부 결혼일 전화번호 핸드폰번호 비상연락망(HP) 관계 우편번호 현주소 상세주소 메일(인사) 메일(급여)'.split(' '):
-    table(g)?card.columns[g]:card.groups[others[g]].split(' ')
+    '사원코드 사원명 사원명(영문) 사원명(한자) 내외국인여부 주민등록번호 성별 외국인등록번호 생년월일 전화번호 최종학력 핸드폰번호 세대주여부 비상연락망(HP) 양음력 관계 사원명(일본어) 사원명(중국어) 결혼여부 결혼일 우편번호 현주소 상세주소 메일(인사) 메일(급여)'.split(' '):
+    table(g)?card.columns[g]:card.groups[others[g]].split(' ').filter(k=>k!==household)
   const fixed=k=>['사원코드','사원명'].includes(k) || card.derived.includes(k)
   const mandatory=(g,k)=>table(g) && (fields(g)[0]===k || g==='경력' && ['입사일','퇴사일'].includes(k))
   const person=(s,code)=>s.rows.find(p=>p.사원코드===code)
   const pending=i=>i.status==='대기'
   const waiting=r=>r.items.some(pending)
   const pick=(g,row)=>Object.fromEntries(fields(g).map(k=>[k,String(row?.[k]??'')]))
-  const changed=i=>fields(i.group).filter(k=>(i.before[k]??'')!==(i.after[k]??''))
+  // 과거 신청은 당시의 항목을 유지한다. 세대주여부는 이전 버전에서 기타정보에 있었다.
+  function itemFields(i) {
+    const keys=fields(i.group).filter(k=>Object.hasOwn(i.before,k) || Object.hasOwn(i.after,k))
+    if (i.group==='기타정보' && (Object.hasOwn(i.before,household) || Object.hasOwn(i.after,household))) keys.push(household)
+    if (i.group===personal && Object.hasOwn(i.before,'외국인체류자격')) keys.push('외국인체류자격')
+    return keys
+  }
+  const changed=i=>itemFields(i).filter(k=>(i.before[k]??'')!==(i.after[k]??''))
+  function historyFields(item,exclude) {
+    if (!exclude) return itemFields(item)
+    // 저장본에는 변경하지 않은 값도 있으므로 실제 변경 후 값이 있는 항목만 남긴다.
+    return changed(item).filter(k=>String(item.after[k]??'').trim()!=='')
+  }
   const target=i=>table(i.group)?i.after[fields(i.group)[0]] || i.before[fields(i.group)[0]]:i.group
   const ensure=(ok,msg)=>{if (!ok) throw Error(msg)}
 
@@ -25,7 +39,7 @@ const hrReviewData=(()=>{
     const sections={}
     for (const g of groups) sections[g]={visible:true,auto:false,
       editable:fields(g).filter(k=>!fixed(k)),required:fields(g).filter(k=>mandatory(g,k))}
-    return {use:false,processor:'',sections}
+    return {use:false,processor:'',sections,personalFieldsVersion:2}
   }
   function configure(snapshot,draft) {
     const state=structuredClone(snapshot.state), settings=structuredClone(draft)
@@ -50,17 +64,29 @@ const hrReviewData=(()=>{
     state.review.recipients=structuredClone(entries)
     reg.write(snapshot,state)
   }
-  function choices(state,g,k) {
+  function choices(state,g,k,p) {
+    if (g===personal && idTypes[k]) return p?hrRegistrationFields.masked(p,idTypes[k]):[]
+    if (k===household) return card.options(state,k)
     if (g!==personal) return card.options(state,k)
     if (k==='최종학력') return reg.options(state,k)
-    return {성별:['남성','여성'],양음력:['양력','음력'],결혼여부:['기혼','미혼']}[k]
+    return {내외국인여부:['내국인','외국인'],성별:['남성','여성'],양음력:['양력','음력'],결혼여부:['기혼','미혼']}[k]
   }
   function current(s,p,g) {
-    if (g===personal) return p
+    if (g===personal) return {...p,[household]:card.get(s,p).info[household]}
     const c=card.get(s,p)
     return table(g)?c.rows[g]:c.info
   }
+  function applicable(g,k,row) {
+    return g!==personal || !idTypes[k] || idTypes[k]===row.내외국인여부
+  }
   function validate(g,row) {
+    if (g===personal) {
+      ensure(['내국인','외국인'].includes(row.내외국인여부),'내외국인여부를 선택하세요.')
+      for (const k of Object.keys(idTypes)) {
+        if (!row[k]) continue
+        ensure(applicable(g,k,row) && hrRegistrationFields.masked(row,idTypes[k]).includes(row[k]),k+'는 해당 구분의 가상 예시만 선택하세요.')
+      }
+    }
     const error=g===personal?reg.errors(row)[0]?.msg:card.error(g,row)
     ensure(!error,error)
     if (g===personal && row.결혼여부==='미혼') ensure(!row.결혼일,'미혼인 경우 결혼일을 비워 주세요.')
@@ -78,15 +104,26 @@ const hrReviewData=(()=>{
     if (op!=='삭제') {
       for (const [k,v] of Object.entries(values)) {
         ensure(config.editable.includes(k) && !fixed(k) && typeof v==='string' && v.length<=120,k+' 항목을 확인하세요.')
-        const value=v.trim(), allowed=choices(state,g,k)
+        const value=v.trim(), allowed=choices(state,g,k,p)
         ensure(!value || !allowed || allowed.includes(value) || value===before[k],k+' 코드값을 확인하세요.')
         next[k]=value
       }
-      for (const k of config.required) ensure(String(next[k]??'').trim(),k+' 항목은 필수입니다.')
+      if (g===personal && next.내외국인여부!==old.내외국인여부) {
+        const inactive=next.내외국인여부==='내국인'?'외국인등록번호':'주민등록번호'
+        ensure(!values[inactive],inactive+'는 선택한 내외국인 구분과 다릅니다.')
+        hrRegistrationFields.assign(next,'내외국인여부',next.내외국인여부)
+      }
+      for (const k of config.required) if (applicable(g,k,next))
+        ensure(String(next[k]??'').trim(),k+' 항목은 필수입니다.')
       validate(g,next)
     } else ensure(config.editable.length,'수정할 수 없는 항목입니다.')
     if (op==='변경') ensure(Object.keys(values).some(k=>next[k]!==before[k]),'변경된 항목이 없습니다.')
     const after=op==='삭제'?{}:pick(g,card.calculate(g,next))
+    // 내국인 전환에 따른 체류자격 해제도 승인 전에 확인할 수 있게 남긴다.
+    if (g===personal && old.외국인체류자격 && old.외국인체류자격!==next.외국인체류자격) {
+      before.외국인체류자격=old.외국인체류자격
+      after.외국인체류자격=next.외국인체류자격
+    }
     const item={group:g,op,before,after,status:'대기',file:attachment?'예시 증빙.pdf':''}
     ensure(changed(item).length,'변경된 항목이 없습니다.')
     return item
@@ -96,7 +133,7 @@ const hrReviewData=(()=>{
     const {group:g,op,before,after}=item, code=p.사원코드
     ensure(card.enabled(state,g),'기초코드설정에서 '+g+' 사용 여부를 확인하세요.')
     const conflict='신청 후 원본이 바뀌었거나 중복되었습니다. '+p.사원명+'의 '+g+' 정보를 확인하세요.'
-    const c=g===personal?null:card.get(state,p)
+    const c=g===personal && !changed(item).includes(household)?null:card.get(state,p)
     const changes=[]
     if (table(g)) {
       const list=c.rows[g], same=(row,record)=>fields(g).every(k=>String(row[k]??'')===record[k])
@@ -115,14 +152,16 @@ const hrReviewData=(()=>{
       }
       changes.push({field:g,before,after})
     } else {
-      const row=c?c.info:p
+      if (g===personal && before.내외국인여부==='외국인' && after.내외국인여부==='내국인')
+        ensure((p.외국인체류자격 || '')===(before.외국인체류자격 || ''),conflict)
       for (const k of changed(item)) {
+        const row=g===personal && k!==household?p:c.info
         ensure(!fixed(k) && String(row[k]??'')===before[k],conflict)
         row[k]=after[k]
-        if (c?.imports) delete c.imports[k]
+        if (row===c?.info && c.imports) delete c.imports[k]
         changes.push({field:k,before:before[k],after:after[k]})
       }
-      validate(g,row)
+      validate(g,g===personal?p:c.info)
     }
     if (c) {
       state.cards??={}
@@ -174,7 +213,19 @@ const hrReviewData=(()=>{
   function read() {
     ensure(reg.isAdmin(),'인사팀 가상 사용자만 조회할 수 있습니다.')
     const snapshot=reg.read(), s=snapshot.state
-    if (s.review) return snapshot
+    if (s.review) {
+      const cfg=s.review.settings
+      if (!cfg.personalFieldsVersion) {
+        const a=cfg.sections[personal], b=cfg.sections.기타정보
+        for (const key of ['editable','required']) {
+          if (b[key].includes(household) && !a[key].includes(household)) a[key].push(household)
+          b[key]=b[key].filter(k=>k!==household)
+        }
+        // 기존 설정에는 새 식별 항목을 자동으로 허용하지 않는다.
+        cfg.personalFieldsVersion=2
+      }
+      return snapshot
+    }
     s.review={settings:defaults(),recipients:{},requests:[]}
     const [a,b]=s.rows
     const family=(성명,관계)=>({group:'가족',op:'신규',values:{성명,관계}})
@@ -203,5 +254,5 @@ const hrReviewData=(()=>{
       (asc?1:-1)*(a.r.seq-b.r.seq))
   }
   return {read,defaults,configure,recipients,submit,decide,query,groups,tabs,parts,personal,table,fields,
-    fixed,mandatory,choices,person,pending,waiting,target,changed,current,statuses}
+    itemFields,historyFields,makeItem,applicable,fixed,mandatory,choices,person,pending,waiting,target,changed,current,statuses}
 })()
