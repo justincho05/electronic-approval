@@ -21,6 +21,7 @@ const hrRegistrationFields = (() => {
         ['현주소'],['상세주소'],['메일(인사)','email'],['메일(급여)','email']
       ]],['추가정보',[
         ['거주자구분',radio('거주자','비거주자')],['거주지국',countries,p.거주자구분!=='비거주자'],
+        ['세대주여부','card'],['장애인여부','card'],
         ['국적(신고용)',countries],['국적(관리용)',countries],
         ['은행(급여)',bank],['은행(기타)',bank],['지급이체(CMS)',radio('사용','미사용'),!p['은행(기타)']]
       ]]],
@@ -32,6 +33,7 @@ const hrRegistrationFields = (() => {
       ]],['근무정보',[
         ['고용형태',code],['직급',code],['직종',code],['직책',code],['급여형태',code],['직무',code],
         ['근무조',code],['담당업무'],['사업장',code],['부서',code],['프로젝트',code],['하위사업',code,!p.프로젝트],
+        ['근무지',code],['호봉',code],
         ['분류코드',code],['퇴직사유',code,!p.퇴사일],['근태사용',fixed],['부양가족수',fixed]
       ]],['부가정보',Array.from({length:6},(_,i)=>['사용자정의'+(i+1),code])]],
       [['근태정보',[
@@ -55,6 +57,7 @@ const hrRegistrationFields = (() => {
   function control(p,state,[k,kind='text',disabled=false]) {
     const v=value(p,k), off=disabled?'disabled':''
     const attrs=`autocomplete="off" name="${k}" aria-label="${k}" ${off}`
+    if (kind==='card') return `<output title="인사기록카드에서 관리">${E(hrBulkData.value(state,p,k)) || '—'}</output>`
     if (kind.radio) return kind.radio.map(option=>`<label><input type="radio" name="${k}" value="${option}" ${off} ${v===option?'checked':''}>${option}</label>`).join('')
     if (kind.period) {
       const rows=p[kind.period]
