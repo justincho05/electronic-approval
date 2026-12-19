@@ -1,0 +1,111 @@
+/* 관리자 인사정보변경승인 */
+.hv{container-type:inline-size}
+.hv .hr-reg-bar details>div{width:186px}
+.hv .hr-filterrow{display:grid;grid-template-columns:minmax(318px,1.35fr) repeat(2,minmax(165px,1fr)) auto;gap:12px}
+.hv .hr-filter{width:100%;display:grid;grid-template-columns:54px minmax(0,1fr);text-align:right}
+.hv .hr-filter :is(button,select,input){width:100%;height:28px;font-weight:400}
+.hv .hv-date{grid-template-columns:54px minmax(0,1fr) auto minmax(0,1fr);gap:5px}
+.hv .hr-directory{grid-template-columns:minmax(240px,22%) minmax(0,1fr);gap:16px}
+.hv-line{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.hv .hv-line{min-height:36px;margin:0 0 4px}
+.hv-line :is(h2,h3){margin:0 auto 0 0}
+.hv-left{min-width:0}
+.hv-left .hr-list{border:1px solid #dbe2e9;border-block:2px solid #77828f}
+.hv-counts{display:flex;margin:12px 8px}
+.hv-counts button{flex:1;white-space:nowrap;border-radius:0;padding:5px 2px}
+.hv-counts button+button{margin-left:-1px}
+.hv-counts [aria-pressed=true]{border-color:#3891da;background:#eff8ff;z-index:1}
+.hv-counts b{color:#2170bc}
+.hv-counts button:nth-child(2) b{color:#aa7000}
+.hv-counts button:last-child b{color:#07845f}
+.hv .hr-sort{padding:0 8px 7px;flex-wrap:wrap}
+.hv .hr-sort label{display:flex;align-items:center;gap:5px}
+.hv input[type=checkbox]{margin:0;accent-color:#177cda}
+.hv-people{overflow:auto;max-height:64vh}
+.hv-people>div{display:flex;align-items:center;gap:9px;border-top:1px solid #e1e5eb;padding:0 9px}
+.hv-people>div:has([aria-pressed=true]){background:#eaf5ff;box-shadow:inset 3px 0 #2188db}
+.hv-people button{display:grid;align-items:center;grid-template-columns:minmax(0,1fr) auto;text-align:left;background:none;
+  border:0;flex:1;gap:3px;padding:10px 3px;overflow-wrap:anywhere}
+.hv-people b{font-size:14px}
+.hv-people small{font-size:12px;color:#657280;font-weight:400}
+.hv-people small:last-child{grid-column:1/-1}
+.hv-badge{display:inline-block;min-width:50px;padding:1px 6px;border-radius:12px;background:#fff1ce;color:#895803;
+  text-align:center;font-size:11px;line-height:18px;font-weight:600;justify-self:end}
+.hv-badge:is([data-status=승인],[data-status=확인]){background:#daf6ec;color:#057655}
+.hv-badge[data-status=반려]{background:#ffe6e5;color:#b83227}
+.hv-badge[data-status=자동승인]{background:#dceeff;color:#1463b2}
+.hv-caption{border-top:2px solid #77828f;font-size:12px;padding:8px 5px;color:#52677c;display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between}
+.hv-caption span{display:flex;gap:9px}
+.hv-part{margin-bottom:5px;border:1px solid var(--hr-edge)}
+.hv-part summary{padding:7px 12px;background:#f5f7f9;font-weight:600;color:#596777;font-size:13px}
+.hv-part summary svg{vertical-align:-3px;margin-inline:4px}
+.hv-part[open] summary{background:#edf6ff;color:#146fbb}
+.hv-part p,.hv-people p,.hv-empty{text-align:center;color:#65778d;padding:20px 8px}
+.hv .hr-scroll{max-height:43vh}
+.hv .hr-scroll table{border-collapse:separate;table-layout:auto;border-spacing:0;border:0;width:100%}
+.hv .hr-scroll tr>*{border-width:1px 1px 0 0;white-space:nowrap;padding:6px 10px;background:#fff}
+.hv .hr-scroll tr:has(:checked) td{background:#f5faff}
+.hv .hr-scroll th{background:#f8fafc;position:sticky;top:0;z-index:1}
+.hv .hr-scroll tr>:nth-child(-n+5){position:sticky;min-width:var(--hv-w);max-width:var(--hv-w);padding-inline:2px;left:var(--hv-x)}
+.hv .hr-scroll tr>:nth-child(1){--hv-x:0px;--hv-w:38px}
+.hv .hr-scroll tr>:nth-child(2){--hv-x:38px;--hv-w:32px}
+.hv .hr-scroll tr>:nth-child(3){--hv-x:70px;--hv-w:64px}
+.hv .hr-scroll tr>:nth-child(4){--hv-x:134px;--hv-w:76px}
+.hv .hr-scroll tr>:nth-child(5){--hv-x:210px;--hv-w:64px;box-shadow:3px 0 4px -3px #536e8c88}
+.hv .hr-scroll tr>th:nth-child(-n+5){z-index:2}
+.hv .hr-scroll button{min-height:22px;color:#1879cb;border:0;padding:2px;background:none}
+.hv ins,.hv del{display:block}
+.hv del{color:#778695}
+.hv ins{color:#136fca;text-decoration:none;font-weight:600}
+.hv .hv-delete{color:#bf3d33}
+dialog:has(.hv-settings){width:min(970px,96vw)}
+dialog:has(.hv-history){width:min(1340px,96vw)}
+dialog:has(.hv-entry){width:min(800px,96vw)}
+.hv-settings{display:grid;grid-template-columns:minmax(0,1fr);gap:9px}
+.hr-reg-dialog .hv-line{gap:8px 14px}
+.hr-reg-dialog .hv-line label{flex:0 1 auto;max-width:100%;white-space:nowrap}
+.hr-reg-dialog .hv-line select{width:auto}
+.hr-reg-dialog .hv-global label:has(select){margin-left:auto}
+.hv .hr-sort select{font-size:12px;padding-inline:0}
+.hr-reg-dialog :is(.hv-line,.hv-preview) input[type=checkbox],
+.hr-reg-dialog .hv-line input[type=radio]{min-height:14px;flex:0 0 14px;accent-color:#147bdb}
+.hv-global,.hv-batch{background:#f1f6fb;padding:9px 12px}
+.hv-batch select{margin-left:auto}
+.hv-settings .hr-tabs{margin:0}
+.hv-settings .hr-tabs button{flex:1;padding:5px 9px;font-size:13px;white-space:nowrap}
+.hv-settings .hr-tabs [aria-pressed=true]{color:#196fc5;background:#edf7ff}
+.hv-settings .hr-tabs .hv-hidden{color:#9ba7b2}
+.hv-settings .hr-tabs small{display:block;color:#167aca;font-size:11px}
+.hv-settings-body,.hv-entry,.hv-history,.hv-decide{overflow:auto;max-height:48vh}
+.hv-settings-body{max-height:36vh}
+.hv-settings section .hv-line{margin:8px 2px}
+.hv-preview,.hv-entry{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 20px;padding:10px 5px;border-block:1px solid #dce3ec}
+.hv-preview span,.hv-entry label{font-size:12px}
+.hv-preview em{color:#d73832}
+.hv-preview small{width:48%;margin-left:auto;color:#47586b;padding:4px 8px;font-size:12px;border:1px solid #dce2e9}
+.hv-preview .hv-off{background:#f4f6f8;color:#718194}
+.hv-entry{margin-top:10px}
+.hv-entry label :is(input,select){max-width:60%;margin-left:auto}
+.hr-reg-dialog .hv-history table{table-layout:auto}
+.hr-reg-dialog .hv-history :is(td,th){white-space:nowrap}
+.hv-history th{position:sticky;top:0}
+.hv-mail select{width:100%}
+.hv-decide{margin:0;padding-left:23px;line-height:1.9}
+@container (max-width:790px){
+  .hv .hr-filterrow{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .hv .hv-date,.hv .hr-actions{grid-column:1/-1}
+  .hv .hr-directory{grid-template-columns:minmax(0,1fr)}
+  .hv-people{max-height:190px}
+}
+@container (max-width:530px){
+  .hv .hr-filterrow{grid-template-columns:minmax(0,1fr)}
+  .hv .hv-date{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);text-align:left}
+  .hv .hv-date input:first-child{grid-column:1}
+  .hv .hr-scroll tr>:nth-child(n+3){left:auto;box-shadow:none}
+  .hv .hr-reg-bar details>div{right:-30px}
+}
+@media(max-width:650px){
+  .hv-preview,.hv-entry{grid-template-columns:minmax(0,1fr)}
+  .hv-settings-body{max-height:40vh}
+  .hv-batch select{margin:0}
+}

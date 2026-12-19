@@ -29,7 +29,7 @@ const hrRecordCard=(()=>{
     }
     recalc()
   }
-  function mount(root) {
+  function mount(root,code) {
     if (!hrRegistration.access(root,'인사기록카드',hrInfo.card)) return
     let snapshot
     try {snapshot=hrRegistrationData.read()}
@@ -112,6 +112,11 @@ const hrRecordCard=(()=>{
       status()
     }
     const list=hrRegistrationList.mount(root,snapshot,select,()=>person?.사원코드,search)
+    const requested=snapshot.state.rows.find(p=>p.사원코드===code)
+    if (requested) {
+      select(requested)
+      list.saved(requested)
+    }
     function done(message) {
       const row=snapshot.state.rows.find(p=>p.사원코드===person?.사원코드)
       select(row)
