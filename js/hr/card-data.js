@@ -88,9 +88,12 @@ const hrCardData=(()=>{
     return {...p,생년월일:[p.생년월일,p.생년월일 && p.양음력].filter(Boolean).join(' · '),
       현주소:[p.우편번호,p.현주소,p.상세주소].filter(Boolean).join(' ')}
   }
-  function queryRows(p) {
-    if (!ids.some(id=>hrRecords.employee(id).code===p.사원코드)) return {}
-    return hrRecords.baseHistory({start:p.입사일,team:p.부서,role:p.직급})
+  function queryRows(p,state) {
+    const result=ids.some(id=>hrRecords.employee(id).code===p.사원코드)
+      ?hrRecords.baseHistory({start:p.입사일,team:p.부서,role:p.직급}):{}
+    const orders=state?.cards?.byCode?.[p.사원코드]?.appointments
+    if (orders?.length) result.인사발령=[...(result.인사발령 || []),...orders]
+    return result
   }
   function tenureDays(card) {
     const i=card.info
@@ -114,7 +117,9 @@ const hrCardData=(()=>{
   function history(person) {
     const card=own(person)
     if (!card) return {}
-    return Object.fromEntries(tables.map(g=>[g,card.rows[g].map(r=>Object.fromEntries(
+    const rows={...card.rows}
+    if (card.appointments?.length) rows.인사발령=[...hrRecords.baseHistory(person).인사발령,...card.appointments]
+    return Object.fromEntries(Object.entries(rows).map(([g,list])=>[g,list.map(r=>Object.fromEntries(
       hrRecords.columns[g].split(' ').map(k=>[k,r[k]])))]))
   }
   function update(snapshot,patch,logs=[]) {
@@ -144,7 +149,20 @@ const hrCardData=(()=>{
           }
           changes.push({field:g,before:old,after:next})
         }
-        byCode[person.사원코드]=structuredClone(card)
+        const saved=structuredClone(card)
+        // 직접 수정한 내역은 이후 엑셀 일괄삭제에서 보호한다.
+        for (const k of Object.keys(saved.imports || {}))
+          if (saved.info[k]!==before.info[k]) delete saved.imports[k]
+        for (const g of tables) for (const r of saved.rows[g]) {
+          if (!r._uploaded) continue
+          const previous=before.rows[g].find(item=>item._uploadId===r._uploadId)
+          if (previous && JSON.stringify(previous)!==JSON.stringify(r)) {
+            r._source='manual'
+            delete r._uploaded
+            delete r._uploadId
+          }
+        }
+        byCode[person.사원코드]=saved
       }
       if (count!=null && rows[idx].부양가족수!==count) {
         changes.push({field:'부양가족수',before:rows[idx].부양가족수,after:count})

@@ -1,0 +1,146 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { test } from 'node:test'
+import { createContext, runInContext } from 'node:vm'
+
+function setup() {
+  const read=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8')
+  const nodes=new Map(), storage=new Map()
+  const document={
+    body:{classList:{remove(){},toggle(){}}},
+    querySelector(k) {
+      if (!nodes.has(k)) nodes.set(k,{addEventListener(){}})
+      return nodes.get(k)
+    }
+  }
+  const context=createContext({document,window:{},structuredClone,TextEncoder,Blob,
+    localStorage:{getItem:k=>storage.get(k) ?? null,setItem:(k,v)=>{
+      assert.equal(k,'annecy.hr.registration.v1')
+      storage.set(k,v)
+    }}
+  })
+  for (const [,path] of read('index.html').matchAll(/<script src="([^"]+)"/g))
+    runInContext(read(path),context,{filename:path})
+
+  const run=source=>runInContext(source,context)
+  run(`const u=hrUploadData,reg=hrRegistrationData,d=hrCardData,s=reg.read()
+    const base=JSON.stringify({users,dept,db})
+    const employee=()=>s.state.rows[0],getCard=()=>d.get(s.state,employee())
+    const item=(group,v={})=>({group,values:{사원코드:'DEMO001',...samples[group],...v}})
+    const pending=()=>u.queue(s.state),allIds=()=>new Set(pending().map(r=>r.id))
+    const checkAll=(commit=false)=>u.check(s,allIds(),commit)
+    const saveCard=c=>d.commit(s,[{card:c,person:employee()}],'인사기록카드')
+    const samples={
+    계약정보:{계약시작일:'20250101',계약종료일:'20251231',고용목적코드:'3',대체대상자코드:'DEMO002'},
+    휴직정보:{휴직시작일:'2025-02-01',휴직종료일:'2025-03-01',휴직사유:'육아휴직'},
+    퇴직연금:{가입일:'45658',연금구분:'DC'},
+    가족:{성명:'가상가족',관계:'자녀'},학력:{학교명:'예시대학교'},경력:{직장명:'가상기업',입사일:'2020-01-01',퇴사일:'2021-12-31',경력인정률:'50'},
+    자격면허:{자격종류명:'예시 자격'},인사고과:{고과명:'정기평가'},출장:{출장국가:'대한민국',식비:'1200',교통비:'200'},
+    상벌관리:{구분:'포상',상벌명:'우수사원'},동호회:{동호회명:'독서회'},'여권/비자':{'여권/비자번호':'예시 · ****01'},
+    외국어:{외국어:'영어'},저축:{저축명:'예시 적금'},대출:{대출명:'예시 대출'},보증보험:{보험회사:'예시 보증보험'},
+    인보증:{보증시작일:'2025-03-01'},추천:{성명:'예시 추천인'},
+    인사발령:{발령제목:'예시 이동',발령항목:'전보',발령내역:'근무지 변경',발령일자:'2025-04-10',발령호수:'가상-1',
+      발령전정보:'본사',발령후정보:'지사',발령자:'가상 담당자'},
+    '채용·거주':{취미:'독서',채용구분:'공개채용'},신체:{혈액형:'AB'},'보훈·병역':{군별:'육군'}
+  }`)
+  return run
+}
+
+test('재직정보 3개 시트와 인사기록 19개 시트를 각 저장 화면에 반영하고 본인 조회에 투영한다',async()=>{
+  const run=setup()
+  assert.equal(run('u.records.length'),19)
+  assert.equal(run('u.employment.length'),3)
+  const xlsx=run('hrWorkbook.workbook(u.templates(u.records))')
+  const xml=await xlsx.text()
+  assert.match(xml,/여권비자/)
+  assert.match(xml,/sheet19.xml/)
+  run('me=reg.admin;u.stage(s,[...u.employment,...u.records].map(g=>item(g)))')
+  assert.equal(run('employee().계약.length'),0)
+  assert.equal(run('JSON.stringify(checkAll())'),'[]')
+  assert.equal(run('s.state.logs.length'),0)
+  assert.equal(run('checkAll(true).length'),0)
+  assert.equal(run('pending().length'),0)
+  assert.equal(run('employee().계약[0].대체대상자'),'DEMO002')
+  assert.equal(run('employee().휴직[0].휴직사유'),'육아휴직')
+  assert.equal(run('employee().퇴직연금[0].시작일'),'2025-01-01')
+  assert.equal(run('getCard().rows.포상[0].포상명'),'우수사원')
+  assert.equal(run('getCard().rows.출장[0].총비용'),'1400')
+  assert.equal(run('getCard().rows.경력[0].인정일수'),365)
+  assert.equal(run('d.queryRows(employee(),s.state).인사발령.length'),2)
+  assert.equal(run('reg.read().state.logs.length'),22)
+  assert.equal(run("hrRecords.history(hrRecords.visible()[0]).인사발령.length"),1)
+  run('me=0;const h=hrRecords.history(hrRecords.visible()[0])')
+  assert.equal(run('h.가족[0].성명'),'가상가족')
+  assert.equal(run('h.인사발령[1].제목'),'예시 이동')
+  assert.equal(run('h.인사발령[1]._source'),undefined)
+  assert.equal(run('base===JSON.stringify({users,dept,db})'),true)
+})
+
+test('오류 수정은 재검증이 필요하고 대체대상자·중복 기간·기존 반영 내용까지 검사한다',()=>{
+  const run=setup()
+  assert.throws(()=>run('u.stage(s,[item("계약정보")])'),/인사팀/)
+  run("me=reg.admin;u.stage(s,[item('계약정보',{대체대상자코드:''}),item('계약정보')])")
+  assert.throws(()=>run('checkAll(true)'),/정상/)
+  assert.match(run('checkAll()[0].error'),/대체대상자/)
+  run("u.edit(s,1,'대체대상자코드','DEMO002')")
+  assert.equal(run('pending()[0].status'),'미검증')
+  assert.match(run('checkAll()[0].error'),/겹칩니다/)
+  assert.throws(()=>run('checkAll(true)'),/정상/)
+  assert.equal(run('employee().계약.length'),0)
+  run('u.check(s,new Set([2]));u.check(s,new Set([1]),true)')
+  assert.match(run('checkAll(true)[0].error'),/겹칩니다/)
+  assert.equal(run('employee().계약.length'),1)
+  assert.equal(run('reg.read().state.uploads.length'),1)
+  run('u.remove(s,allIds())')
+  assert.equal(run('pending().length'),0)
+})
+
+test('날짜별 삭제는 직접 수정한 행, 이전 값과 수기 입력 내역을 보존한다',()=>{
+  const run=setup()
+  run(`me=reg.admin
+    u.stage(s,[item('가족'),item('학력'),item('채용·거주'),item('인사발령')])
+    checkAll();checkAll(true)
+    const c=getCard()
+    c.rows.가족[0].성명='수기 수정'
+    c.rows.학력.push({학교명:'직접 입력'})
+    c.info.취미='가상 취미'
+    saveCard(c)`)
+  assert.equal(run('u.undo(s,u.records,"2001-01-01",true)'),0)
+  assert.equal(run('u.undo(s,u.records,today())'),3)
+  assert.equal(run("getCard().rows.학력.length"),2)
+  assert.equal(run('u.undo(s,u.records,today(),true)'),3)
+  assert.equal(run('getCard().info.취미'),'가상 취미')
+  assert.equal(run('getCard().info.채용구분'),'일반')
+  assert.equal(run('getCard().rows.가족[0]._source'),'manual')
+  assert.equal(run('getCard().rows.학력[0].학교명'),'직접 입력')
+  assert.equal(run('getCard().appointments.length'),0)
+  assert.equal(run("d.removeImported(getCard(),['가족']).rows.가족.length"),1)
+  assert.equal(run('u.undo(s,u.records,today(),true)'),0)
+})
+
+test('인사발령 동일 호수의 일관성, 입퇴사, 겸직 제한과 기초코드 검증',()=>{
+  const run=setup()
+  run(`me=reg.admin
+    const order=values=>item('인사발령',values)
+    u.stage(s,[order({}),order({발령타입:'승진발령서'}),order({발령항목:'입사'}),order({발령항목:'퇴사'}),
+      order({발령항목:'B15'}),item('학력',{학교명:'없는 학교'})])`)
+  assert.equal(run('checkAll().length'),5)
+  for (const [i,re] of [/발령호수/,/발령전정보/,/발령후정보/,/겸직/,/기초코드/].entries())
+    assert.match(run(`pending()[${i+1}].error`),re)
+  run("u.check(s,new Set([1]),true);u.remove(s,allIds());u.stage(s,[order({발령자:'기타'})])")
+  assert.match(run('checkAll()[0].error'),/발령호수/)
+})
+
+test('민감번호 원문, 유효하지 않은 시트, 다른 창의 변경 및 저장 실패 시 이전 자료를 보호한다',()=>{
+  const run=setup()
+  run('me=reg.admin')
+  assert.throws(()=>run("u.stage(s,[item('가족'),item('저축',{계좌번호:'가상 번호'})])"),/마스킹/)
+  assert.throws(()=>run("u.stage(s,[item('잘못된시트')])"),/항목/)
+  assert.equal(run('reg.read().raw'),null)
+  run("const other=reg.read();u.stage(s,[item('가족')]);checkAll()")
+  assert.throws(()=>run("u.stage(other,[item('가족')])"),/다른 창/)
+  run('localStorage.setItem=()=>{throw Error()}')
+  assert.throws(()=>run('checkAll(true)'),/저장 공간/)
+  assert.equal(run('pending().length'),1)
+  assert.equal(run('getCard().rows.가족.length'),0)
+})

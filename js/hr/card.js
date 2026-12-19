@@ -72,7 +72,7 @@ const hrRecordCard=(()=>{
     }
     function table(g) {
       const readOnly=data.lookups.includes(g)
-      const rows=readOnly?data.queryRows(person)[g] || []:draft.rows[g]
+      const rows=readOnly?data.queryRows(person,snapshot.state)[g] || []:draft.rows[g]
       const cols=layout.visible(model,g)
       return `<div class="hc-table" data-table="${g}">
         ${!readOnly?`<div class="hc-row-tools"><b>${g} · ${rows.length}건</b><button data-add aria-label="${g} 추가">＋ 추가</button></div>`:''}
@@ -80,7 +80,7 @@ const hrRecordCard=(()=>{
           ${readOnly?'':'<th>관리</th>'}${cols.map(k=>`<th>${k}</th>`).join('')}</tr></thead>
           <tbody>${rows.map((r,i)=>`<tr>${readOnly?'':`<td><button data-edit="${i}" aria-label="${g} ${i+1}행 수정">수정</button>
             <button data-delete="${i}" aria-label="${g} ${i+1}행 삭제">삭제</button>
-            ${r._source==='excel'?'엑셀 예시':r._source==='yearEnd'?'연말정산 예시':''}</td>`}
+            ${r._uploaded?'엑셀 변환':r._source==='excel'?'엑셀 예시':r._source==='yearEnd'?'연말정산 예시':''}</td>`}
             ${cols.map(k=>`<td>${E(r[k] || '—')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
         ${rows.length?'':'<p>등록된 내역이 없습니다.</p>'}</div>`
     }
