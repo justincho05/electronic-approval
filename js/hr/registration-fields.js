@@ -118,5 +118,5 @@ const hrRegistrationFields = (() => {
     if (k==='근태적용여부' && v==='미적용') p.출퇴근적용여부='미적용'
     if (k==='기타근무시간' && v==='표준근무') p.근무시간코드=''
   }
-  return {draw,assign,selectOptions,value}
+  return {draw,assign,selectOptions,value,masked}
 })()
