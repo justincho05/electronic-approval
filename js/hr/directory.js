@@ -160,5 +160,5 @@ const hrDirectory = (() => {
     }
     draw()
   }
-  return {mount}
+  return {mount,choose}
 })()

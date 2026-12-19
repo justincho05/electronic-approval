@@ -1,0 +1,167 @@
+// 인사정보 체험판만 사용하는 저장소. 공통 조직·사용자·결재문서는 수정하지 않는다.
+const hrRegistrationData = (() => {
+  const key = 'annecy.hr.registration.v1'
+  const admin = dept.indexOf('인사팀')
+  const tabs = ['인적정보','재직정보','근태정보']
+  const employment = hrRecords.employment.map(r=>r[1])
+  const statuses = hrRecords.status.map(r=>r[1])
+  const codes = {
+    사업장:['본사','지사'], 부서:[...new Set(dept)], 고용형태:employment, 재직구분:statuses,
+    직급:[...new Set(users.map(u=>u.split(' ')[1])), '사원','대리','과장','부장'],
+    직책:['팀원','파트장','팀장','실장','대표이사'], 직무:['기획','운영','경영','인사','재무','디자인'],
+    직종:['사무직','관리직','생산직'], 급여형태:['월급','연봉','시급','일급'],
+    근무조:['주간조','교대 A조','교대 B조'], 프로젝트:['공통','프로젝트 A','프로젝트 B'],
+    하위사업:['운영','개발'], 분류코드:['일반','현장'], 퇴직사유:['개인 사유','계약 만료','정년','기타'],
+    외국인체류자격:['D-10','E-7','F-2','F-4','F-5','F-6'], 최종학력:['중졸','고졸','전문대졸','대졸','석사','박사'],
+    '국적(관리용)':['대한민국','베트남','일본','중국','미국','기타'],
+    ...Object.fromEntries(Array.from({length:6},(_,i)=>['사용자정의'+(i+1),['구분 A','구분 B']]))
+  }
+  const timeCodes = {'1000':'수(5시)','2000':'10시출근','3000':'폴란드','4000':'베트남','5000':'러시아',
+    '6000':'휴일','6010':'9:30-16:30단축근무','6020':'10-17단축근무','7010':'파견근무','7720':'간주근로','8000':'송년회'}
+  const isAdmin = ()=>admin>=0 && me===admin
+
+  function blank(n) {
+    return {
+      사원코드:'DEMO'+String(n).padStart(3,'0'), 사원시퀀스:'HR-'+String(n).padStart(4,'0'), 사원명:'',
+      내외국인여부:'내국인', 양음력:'양력', 결혼여부:'미혼', 거주자구분:'거주자',
+      '국적(신고용)':'대한민국','국적(관리용)':'대한민국',
+      입사일:today(),그룹입사일:today(),사업장:'본사',부서:'',재직구분:'재직',직급:'사원',직책:'팀원',
+      고용형태:'상용직',직종:'사무직',급여형태:'월급',근무조:'주간조',근태적용여부:'적용',출퇴근적용여부:'적용',
+      기타근무시간:'표준근무',계약:[],휴직:[],중도정산:[],수습:[],퇴직연금:[]
+    }
+  }
+
+  function seed(person) {
+    return {...blank(person.id+1),사원명:person.name,부서:person.team,직급:person.role,
+      직책:person.role==='매니저'?'팀원':person.role,입사일:person.start,그룹입사일:person.start,
+      '메일(인사)':person.email,주민등록번호:'예시 '+person.code}
+  }
+  function read() {
+    const raw = localStorage.getItem(key)
+    const state = raw===null ? {rows:ids.map(i=>seed(hrRecords.employee(i))),logs:[],extra:{},sort:[]} : JSON.parse(raw)
+    if (!Array.isArray(state?.rows) || !Array.isArray(state.logs) || !state.extra || !Array.isArray(state.sort)
+      || state.rows.length<ids.length || state.rows.some((p,i)=>{
+        const expected=blank(i+1)
+        return p?.사원코드!==expected.사원코드 || p.사원시퀀스!==expected.사원시퀀스 ||
+          typeof p.사원명!=='string' || !['계약','휴직','수습','중도정산','퇴직연금'].every(k=>Array.isArray(p[k]))
+      }))
+      throw Error('인사정보 형식을 확인하세요. 원본 데이터는 유지됩니다.')
+    return {raw,state}
+  }
+  function write(snapshot,next) {
+    if (!isAdmin()) throw Error('인사팀 가상 사용자만 저장할 수 있습니다.')
+    if (snapshot.raw!==localStorage.getItem(key)) throw Error('다른 창에서 인사정보를 수정했습니다. 새로고침 후 확인하세요.')
+    const raw=JSON.stringify(next)
+    try {localStorage.setItem(key,raw)}
+    catch {throw Error('브라우저에 인사정보를 저장하지 못했습니다. 저장 공간을 확인하세요.')}
+    snapshot.raw=raw
+    snapshot.state=next
+  }
+  function options(state,name) {
+    const field=['거주지국','국적(신고용)'].includes(name)?'국적(관리용)':name
+    return [...(codes[field] || []),...(state.extra[field] || [])]
+  }
+  function codeNumber(name,i) {
+    if (name==='고용형태') return hrRecords.employment[i]?.[0]
+    if (name==='재직구분') return hrRecords.status[i]?.[0]
+    return String(i+1).padStart(3,'0')
+  }
+
+  // 본인 조회에 공개할 필드만 복사한다. 조직도와 사용자 전환 목록은 그대로 둔다.
+  function project(person) {
+    let row
+    try {
+      const raw=localStorage.getItem(key)
+      row=raw && JSON.parse(raw).rows.find(p=>p.사원코드===person.code)
+    } catch {return person}
+    if (!row || JSON.stringify(row)===JSON.stringify(seed(person))) return person
+    const info = {...person.info,사원명:row.사원명,소속:row.부서,직급:row.직급,직책:row.직책,
+      입사일자:row.입사일,퇴사일자:row.퇴사일,이메일:row['메일(인사)'],'내·외국인 구분':row.내외국인여부,
+      '양·음력구분':row.양음력,주소:row.현주소,핸드폰번호:row.핸드폰번호}
+    for (const k of ['프로젝트','직무','성별','생년월일','전화번호','비상연락망(HP)','상세주소','거주지구분','거주지국','국적(관리용)','국적(신고용)'])
+      info[k]=row[k]
+    info.거주지구분=row.거주자구분
+    return {...person,info, name:row.사원명, role:row.직급, site:row.사업장,team:row.부서,start:row.입사일,
+      email:row['메일(인사)'], type:hrRecords.employment.find(r=>r[1]===row.고용형태)?.[0],
+      status:hrRecords.status.find(r=>r[1]===row.재직구분)?.[0]}
+  }
+
+  const validDate = s=>/^\d{4}-\d{2}-\d{2}$/.test(s) && Number.isFinite(Date.parse(s)) && new Date(s).toISOString().slice(0,10)===s
+  const latest = (list,field)=>list.map(r=>r[field]).filter(Boolean).sort().at(-1) || ''
+  function contractLimit() {
+    const [y,m]=today().split('-').map(Number)
+    return new Date(Date.UTC(y,m+2,0)).toISOString().slice(0,10)
+  }
+  const replacements=['출산전후휴가대체','육아휴직대체','질병/휴직대체']
+  function periodError(kind,list,p) {
+    for (const [index,row] of list.entries()) {
+      const {시작일:start,종료일:end}=row
+      const err=msg=>kind+' '+(index+1)+'행 · '+msg
+      if (!validDate(start) || (end && !validDate(end))) return err('날짜를 확인하세요.')
+      if (kind!=='퇴직연금' && kind!=='중도정산' && !end) return err('종료일을 입력하세요.')
+      if (start<p.입사일 || (end && end<start) || (p.퇴사일 && (end || start)>p.퇴사일))
+        return err('입사일과 퇴사일, 시작일과 종료일 순서를 확인하세요.')
+      if (list.slice(0,index).some(r=>start<=(r.종료일 || r.시작일) && r.시작일<=(end || start)))
+        return err('기간이 겹칩니다.')
+      if (kind==='계약') {
+        if (start>contractLimit()) return err('계약시작일은 '+contractLimit()+'까지 가능합니다.')
+        if (replacements.includes(row.고용목적) && (!row.대체대상자 || row.대체대상자===p.사원코드))
+          return err('다른 사원을 대체대상자로 지정하세요.')
+        if (row.전환일 && (!validDate(row.전환일) || row.전환일<start)) return err('전환일을 확인하세요.')
+      }
+      if (kind==='수습' && (!row.지급율 || !(+row.지급율>=0 && +row.지급율<=100))) return err('지급율은 0~100으로 입력하세요.')
+    }
+    return ''
+  }
+  function errors(p) {
+    const result=[]
+    const add=(tab,k,msg,kind='필수입력사항')=>result.push({tab,k,msg,kind})
+    for(const k of ['사원명','입사일','사업장','부서','재직구분','고용형태','직종','급여형태','직급'])
+      if (!p[k]?.trim()) add(k==='사원명'?0:1,k,k+' 항목을 입력하세요.')
+    for (const k of ['생년월일','결혼일','입사일','그룹입사일','퇴사일'])
+      if (p[k] && !validDate(p[k])) add(['생년월일','결혼일'].includes(k)?0:1,k,k+' 날짜를 확인하세요.','날짜형식')
+    if (p.생년월일 && p.생년월일>=p.입사일) add(0,'생년월일','생년월일은 입사일 전이어야 합니다.','날짜형식')
+    if (p.결혼일 && (p.결혼일<p.생년월일 || p.결혼일>today())) add(0,'결혼일','결혼일을 확인하세요.','날짜형식')
+    if (p.그룹입사일>p.입사일) add(1,'그룹입사일','그룹입사일은 입사일보다 늦을 수 없습니다.','날짜형식')
+    if (p.퇴사일 && p.퇴사일<p.입사일) add(1,'퇴사일','퇴사일은 입사일보다 빠를 수 없습니다.','날짜형식')
+    if (p.재직구분==='퇴직' && !p.퇴사일) add(1,'퇴사일','퇴사일을 입력하세요.')
+    for (const k of ['메일(인사)','메일(급여)'])
+      if (p[k] && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p[k])) add(0,k,'메일 주소 형식을 확인하세요.','입력형식')
+    for (const k of ['계약','휴직','중도정산','수습','퇴직연금']) {
+      const msg=periodError(k,p[k],p)
+      if (msg) add(1,k,msg,'날짜형식')
+    }
+    if (p.근태적용여부==='미적용' && p.출퇴근적용여부==='적용') add(2,'출퇴근적용여부','근태 적용 여부를 확인하세요.')
+    if (p.근태적용여부==='미적용') return result
+    if (p.기타근무시간==='기타근무' && !timeCodes[p.근무시간코드]) add(2,'근무시간코드','근무시간코드를 선택하세요.')
+    if (p.주시간 || p.주분 || p.고용형태==='단시간근로자') {
+      const h=Number(p.주시간||0),m=Number(p.주분||0)
+      if (!Number.isInteger(h) || !Number.isInteger(m) || h<0 || m<0 || m>59 || h*60+m<=0 || h*60+m>10080)
+        add(2,'주시간','주 근로시간과 분(0~59)을 확인하세요.','입력형식')
+    }
+    return result
+  }
+  function save(snapshot, draft, isNew=false) {
+    const state=snapshot.state, p=structuredClone(draft)
+    const old=state.rows.find(r=>r.사원코드===p.사원코드)
+    const identity=isNew?blank(state.rows.length+1):old
+    if (!identity || identity.사원코드!==p.사원코드 || identity.사원시퀀스!==p.사원시퀀스)
+      throw Error('사원코드와 사원시퀀스를 확인하세요.')
+    p.사원명=p.사원명.trim()
+    const error=errors(p)[0]
+    if (error) throw Error(error.msg)
+    for (const row of p.계약) {
+      if (replacements.includes(row.고용목적) && !state.rows.some(other=>other.사원코드===row.대체대상자))
+        throw Error('대체대상자를 확인하세요.')
+    }
+    const fields=Object.keys(p).filter(k=>JSON.stringify(p[k]??'')!==JSON.stringify(old?.[k]??''))
+    if (!fields.length) return false
+    const rows=isNew?[...state.rows,p]:state.rows.map(row=>row===old?p:row)
+    const changes=fields.map(k=>({field:k,before:old?.[k]??'',after:p[k]}))
+    const log={code:p.사원코드,at:now(),actor:users[me],action:isNew?'입사처리':'인사정보등록',changes}
+    write(snapshot,{...state,rows,logs:[log,...state.logs]})
+    return true
+  }
+  return {admin,isAdmin,read,write,save,project,blank,options,codeNumber,codes,timeCodes,tabs,
+    periodError,contractLimit,replacements,latest,errors,validDate}
+})()

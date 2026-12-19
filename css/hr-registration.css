@@ -1,0 +1,93 @@
+/* 인사정보등록 전용 */
+.hr-reg-bar,.hr-reg-head,.hr-reg-buttons,.hr-reg-status,.hr-reg .hr-people>div,.hr-reg .hr-sort label,
+.hr-reg-cell>div,.hr-reg-cell label,.hr-reg-dialog label{display:flex;align-items:center;gap:6px}
+.hr-reg-bar,.hr-reg-head,.hr-reg-buttons,.hr-reg-cell>div{flex-wrap:wrap}
+.hr-reg-bar{margin-bottom:10px}
+.hr-reg-bar>span{margin-right:auto;color:#546b82;font-size:12px}
+.hr-reg-bar details{position:relative}
+.hr-reg-bar summary{list-style:none;border:1px solid #ccc;padding:5px 9px;font-size:12px;min-height:28px}
+.hr-reg-bar summary::-webkit-details-marker{display:none}
+.hr-reg-bar details>div{position:absolute;right:0;background:white;z-index:3;width:154px;border:1px solid #d2dae3;box-shadow:0 4px 10px #1c33461a}
+.hr-reg-bar details button{display:block;border:0;text-align:left;width:100%;padding:9px}
+.hr-reg-status{justify-content:space-between;margin:10px 12px 0;font-weight:600}
+.hr-reg-status select{width:68%}
+.hr-reg .hr-sort label{white-space:nowrap}
+.hr-reg .hr-people>div{padding-left:10px;border-bottom:1px solid var(--hr-edge)}
+.hr-reg .hr-people button{min-width:0;border:0;padding:11px 8px;overflow-wrap:anywhere}
+.hr-reg .hr-people>div:has([aria-pressed=true]){background:#eaf5ff;box-shadow:inset 3px 0 var(--hr-blue)}
+.hr-reg .hr-people span{padding-inline:9px}
+.hr-reg .hr-people{overflow:auto;max-height:65vh}
+.hr-reg :is([type=checkbox],[type=radio]){margin:0;accent-color:var(--hr-blue);flex:none}
+.hr-reg .hr-result{container-type:inline-size}
+.hr-reg-head{gap:12px;line-height:1.75;font-size:12px;background:var(--hr-tint);border:1px solid #dbe4ee;padding:12px 14px;color:#516278;overflow-wrap:anywhere}
+.hr-reg-head b{font-size:16px;color:#1b2c40;margin-right:6px}
+.hr-reg-head .hr-photo{height:44px;width:44px}
+.hr-reg-buttons{margin-left:auto}
+.hr-reg-buttons span{color:#a04f0d}
+.hr-reg-buttons button{padding-inline:13px}
+.hr-reg .hr-tabs{margin:9px 0 0}
+.hr-reg-group summary{font-size:14px;font-weight:600;padding:14px 2px 9px}
+.hr-reg-group summary::marker{color:#557b9f}
+.hr-reg-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border:1px solid var(--hr-edge);border-width:2px 0 0 1px;border-top-color:#758293}
+.hr-reg-cell{display:grid;grid-template-columns:minmax(96px,29%) minmax(0,1fr);border:1px solid var(--hr-edge);border-width:0 1px 1px 0;min-height:41px;font-size:12px}
+.hr-reg-cell>strong{display:flex;align-items:center;justify-content:flex-end;background:#f6f8fa;padding:5px 10px;font-weight:500}
+.hr-reg-cell.hr-needed>strong{background:#fff3f4}
+.hr-reg-cell.hr-needed>strong:before{content:"";background:#dc5361;width:4px;height:4px;margin-right:6px;border-radius:50%}
+.hr-reg-cell>div{padding:5px 7px;gap:4px}
+.hr-reg-cell label{flex:none;white-space:nowrap;min-height:28px;margin-right:9px;cursor:pointer;font-size:12px;font-weight:400}
+.hr-reg-cell label>input[type=radio]{width:14px;height:14px;margin:0}
+.hr-reg-cell:has([name="출입카드번호"]){grid-column:1/-1;grid-template-columns:minmax(96px,14.5%) minmax(0,1fr)}
+.hr-reg-cell:has([name="출입카드번호"]) select{max-width:290px}
+.hr-reg-cell :is(input:not([type=radio]),select,output){flex:1 1 80px;min-width:0;min-height:27px;width:100%;padding-inline:6px}
+.hr-reg-cell input[type=number]{flex:1 0 46px;width:46px;padding-inline:3px}
+.hr-reg-cell :is(input[readonly],:disabled){background:#f5f7f9;color:#697887}
+.hr-reg-cell output{line-height:27px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hr-reg-cell button{padding-inline:7px;background:linear-gradient(white,#f7f8fa)}
+.hr-reg-cell button:hover{border-color:var(--hr-blue)}
+.hr-reg-cell:has([name="주시간"]){grid-column:1/-1;grid-template-columns:minmax(96px,14.5%) minmax(0,1fr)}
+.hr-reg-cell:has([name="주시간"]) input{max-width:70px}
+.hr-reg-note{font-size:12px;color:#50697f;line-height:1.8;margin-top:12px}
+dialog:has(>.hr-reg-dialog){width:min(645px,95vw);max-height:90dvh;padding:18px}
+.hr-reg-dialog{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;font-size:13px}
+.hr-reg-dialog header{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #d9e2ec;padding-bottom:12px}
+.hr-reg-dialog h2,.hr-reg-dialog h3,.hr-reg-dialog p{margin:0;overflow-wrap:anywhere}
+.hr-reg-dialog h2{font-size:16px}
+.hr-reg-dialog h3{font-size:13px}
+.hr-reg-dialog p{color:#526880;line-height:1.65}
+.hr-reg-dialog button{min-height:29px}
+.hr-reg-dialog header button{font-size:20px;padding:0 5px;border:0}
+.hr-reg-dialog footer{display:flex;justify-content:center;gap:7px;margin:0}
+.hr-reg-dialog footer button{min-width:75px}
+.hr-reg-dialog label :is(input,select){min-height:28px;flex:1;margin:0}
+.hr-reg-dialog [role=alert]{color:#b93422}
+.hr-reg-dialog [role=alert]:empty{display:none}
+.hr-reg-dialog table{width:100%;table-layout:fixed;border-collapse:collapse}
+.hr-reg-dialog th,.hr-reg-dialog td{padding:7px;border:1px solid #dce3ea;text-align:left;font-size:12px;overflow-wrap:anywhere;white-space:normal}
+.hr-reg-dialog th{background:#f4f7fa}
+.hr-reg-choices,.hr-reg-periods{max-height:48dvh;overflow:auto}
+.hr-reg-choices button{display:block;text-align:left;width:100%;border:0;border-bottom:1px solid #dce3ea;padding:10px}
+.hr-reg-choices button[aria-pressed=true]{background:#e9f4ff}
+.hr-reg-choices b{display:inline-block;min-width:56px;color:#25639a}
+.hr-reg-periods fieldset{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(245px,100%),1fr));gap:8px;border:1px solid #ccd7e2;padding:10px;margin:2px 0 12px;min-width:0}
+.hr-reg-periods legend{font-weight:600;color:#26639a}
+.hr-reg-periods label{display:grid;grid-template-columns:78px minmax(0,1fr)}
+.hr-reg-periods button{justify-self:start}
+@container (max-width:690px){
+  .hr-reg-grid{grid-template-columns:minmax(0,1fr)}
+  .hr-reg-cell,.hr-reg-cell:has([name="출입카드번호"]),.hr-reg-cell:has([name="주시간"]){grid-template-columns:minmax(94px,27%) minmax(0,1fr)}
+  .hr-reg-cell:has([name="주시간"]) input{max-width:52px}
+  .hr-reg-head{padding:10px;gap:8px}
+}
+@media(max-width:1020px){
+  .hr-reg .hr-people{max-height:126px}
+  .hr-reg-status{margin-top:6px}
+  .hr-reg .hr-find{padding-block:6px}
+}
+@media(max-width:650px){
+  .hr-reg-bar>span{flex-basis:100%}
+  .hr-reg-bar{justify-content:flex-end}
+  .hr-reg-cell>strong{padding-inline:5px}
+  .hr-reg-buttons button{padding-inline:8px}
+  .hr-reg .hr-filterrow input[type=date]{max-width:45%}
+  .hr-reg .hr-filterrow>select{width:100%}
+}

@@ -25,7 +25,7 @@ const hrRecords = (() => {
     '상벌관리','인사발령','교육관리','출장','여권/비자','추천','저축','대출','보증보험','인보증','퇴직정산']
   const cards = ['학력','경력','자격면허','외국어','인사고과','상벌관리','인사발령','교육관리','출장']
   const employment = [['001','상용직'],['005','단시간근로자'],['006','계약직']]
-  const status = [['J01','재직'],['J02','파견'],['J03','휴직'],['J04','대기']]
+  const status = [['J01','재직'],['J02','파견'],['J03','휴직'],['J04','대기'],['J05','퇴직']]
 
   function tenure(start, end) {
     const [y,m,d] = start.split('-').map(Number)
@@ -52,7 +52,7 @@ const hrRecords = (() => {
   }
 
   // 회사 화면에서 확인된 조회 범위는 현재 사용자 한 명이다.
-  const visible = () => [employee(me)]
+  const visible = () => [hrRegistrationData.project(employee(me))]
   function history(person) {
     return {
       인사발령:[{발령호수:'예시-01',발령일자:person.start,제목:'입사 발령',발령종목:'입사',
@@ -69,7 +69,7 @@ const hrRecords = (() => {
       {key:'team', name:'부서', title:'부서코드도움', options:unique('team'), value:1},
       {key:'code', name:'사원', title:'사원코드도움', options:people.map(p=>[p.code,p.name])},
       {key:'type', name:'고용형태', title:'관리내역코드도움', options:employment},
-      {key:'status', name:'재직구분', title:'관리내역코드도움', options:status}
+      {key:'status', name:'재직구분', title:'관리내역코드도움', options:people.some(p=>p.status==='J05')?status:status.slice(0,4)}
     ]
   }
 
@@ -86,5 +86,5 @@ const hrRecords = (() => {
       [p.name,p.code].some(v=>v.toLowerCase().includes(term)))
   }
 
-  return {sections, columns, cards, employment, status, visible, history, filters, query, find, tenure}
+  return {sections, columns, cards, employment, status, employee, visible, history, filters, query, find, tenure}
 })()

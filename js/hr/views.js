@@ -39,7 +39,7 @@ const hrViews = (() => {
     return `<div class="hr-summary">
       <div class="hr-photo">${ic('user',42)}</div>
       <div><b>${E(p.name+' '+p.role)}</b><div>주식회사 아네시 · ${E(p.site)} · ${E(p.team)}</div>
-        <div>${E(p.start)} ~ ${E(state)} 중</div><small>(${hrRecords.tenure(p.start,today())} 재직 중)</small></div>
+        <div>${E(p.start)} ~ ${p.info.퇴사일자?E(p.info.퇴사일자)+' 퇴직':E(state)+' 중'}</div><small>(${hrRecords.tenure(p.start,p.info.퇴사일자 || today())} ${p.info.퇴사일자?'근무':'재직 중'})</small></div>
       <div class="hr-contact">
         ${item('사원코드',p.code,'user')}${item('생년월일',p.info.생년월일,'date')}
         ${item('휴대전화',p.info.핸드폰번호,'phone')}${item('직급',p.role,'bag')}
