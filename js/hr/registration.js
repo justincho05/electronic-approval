@@ -14,7 +14,7 @@ const hrRegistration = (() => {
     }
     return true
   }
-  function mount(root,code) {
+  function mount(root,code,audit) {
     if (!access(root,'인사정보등록',hrInfo.register)) return
     let snapshot
     try {snapshot=data.read()}
@@ -153,6 +153,19 @@ const hrRegistration = (() => {
         find('[data-period="휴직"]')?.focus({preventScroll:true})
       }
     }
+    hrValidationReview.attach(root,snapshot,audit,(row,rule)=>{
+      if (rule) tab=rule.tab
+      select(row)
+      list.saved(row)
+      if (!rule) return
+      const k=rule.field==='주민등록번호'?hrValidationData.personal(row):rule.field
+      const target=find(`.hr-reg-edit [name="${k}"],.hr-reg-edit [data-period="${k}"]`)
+      if (target) {
+        target.closest('details').open=true
+        target.closest('.hr-reg-cell')?.classList.add('hva-attention')
+        requestAnimationFrame(()=>target.focus({preventScroll:true}))
+      }
+    },current)
     root.addEventListener('click',e=>{if (!menu.contains(e.target)) menu.open=false})
   }
   return {mount,access}

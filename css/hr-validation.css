@@ -1,0 +1,104 @@
+/* 관리자 인사데이터검증 및 등록 화면의 조치 패널 */
+.hva,.hva-pop,.hva-form,.hva-items,.hva-panel{font-size:13px;line-height:1.5}
+.hva input[type=checkbox],.hva-form input,.hva-items input,.hva-pop input{accent-color:#147dce;vertical-align:middle;margin:0 4px 0 0}
+.hva [data-history]{min-width:190px;display:flex;justify-content:space-between;align-items:center}
+.hva-empty,.hva-guide{border:1px solid #dce4ed;background:#f7fafe;line-height:1.7;padding:14px;color:#425770;overflow-wrap:anywhere}
+.hva-empty{display:grid;justify-items:center;padding:64px 16px;margin-top:18px;text-align:center}
+.hva-empty svg{color:#3484ce}
+.hva-empty p{margin:0}
+.hva-info,.hva-bar,.hva-drawer{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.hva-info{gap:8px 18px;font-size:12px;color:#4d6278;margin:13px 0}
+.hva-info b{margin-right:6px;color:#242b33}
+.hva-info strong{margin-right:5px}
+.hva-info button,.hva-bar [data-go],.hva-pop [data-check],.hva-panel [data-prev]{margin-left:auto}
+.hva-l1{color:#c62b3b}
+.hva-l2{color:#b75909}
+.hva-l3{color:#126acf}
+.hva-badge{display:inline-block;min-width:52px;border-radius:14px;padding:2px 8px;text-align:center;font-size:11px;font-weight:600;white-space:nowrap}
+.hva-badge.hva-l1{background:#ffe5e7}
+.hva-badge.hva-l2{background:#fff0d9}
+.hva-badge.hva-l3{background:#e2f0ff}
+.hva-badge.hva-l0{background:#e6f5ec;color:#187445}
+.hva-layout{display:grid;grid-template-columns:minmax(222px,23%) minmax(0,1fr);gap:18px}
+.hva-layout>section{min-width:0}
+.hva-bar{min-height:37px;margin-bottom:6px}
+.hva-bar h2{margin:0 8px 0 0}
+.hva-bar label{font-weight:400;font-size:12px;margin-left:auto}
+.hva-bar [aria-pressed=true],.hva-items [aria-pressed=true]{background:#ecf6ff;border-color:#85bdf2;color:#1269b3}
+.hva-card{display:flex;align-items:center;gap:4px;border:1px solid #dce1e8;padding:0 10px;margin-bottom:7px}
+.hva-card:has([aria-pressed=true]){background:#edf6ff;border-color:#75afe6}
+.hva-card button{flex:1;text-align:left;padding:14px 0;background:none;border:0;color:#27394d}
+.hva-card b{font-size:13px}
+.hva-card small{display:block;font-size:12px;margin-top:7px;color:#56677c;font-weight:400}
+.hva-card span{float:right}
+.hva .hr-scroll{max-height:clamp(260px,43vh,550px);border-block:1px solid #858d96}
+.hva .hr-scroll table,.hva-pop .hr-scroll table{border:0;width:100%;min-width:530px}
+.hva .hr-scroll :is(td,th),.hva-pop :is(td,th){padding:6px;white-space:nowrap;text-align:center;font-size:12px}
+.hva .hr-scroll th,.hva-pop th,.hva-items th{position:sticky;top:0;background:#f4f6f9;z-index:1}
+.hva .hr-scroll td:nth-child(5),.hva-pop td:nth-child(4){white-space:normal;text-align:left;min-width:155px}
+.hva .hr-scroll td button{background:none;border:0;text-align:left;font-size:12px;padding:0;min-height:20px}
+.hva .hr-scroll tr[data-rule]{cursor:pointer}
+.hva .hr-scroll tbody tr:hover,.hva .hva-active{background:#eaf5ff}
+.hva .hr-scroll tfoot{position:sticky;bottom:0;background:#fff9d9;font-weight:600}
+.hva-drawer{position:sticky;bottom:14px;z-index:2;margin:16px auto 0;background:#243c55;color:white;max-width:max-content;padding:10px 15px;box-shadow:0 4px 15px #152c4b30;border-radius:5px}
+.hva-drawer button{color:#253c55}
+.hva-drawer b{margin-right:16px}
+.hva-drawer [data-clear]{background:none;border:0;color:#e0edf7}
+.hva-form{border-top:2px solid #8895a2}
+.hva-field{display:grid;grid-template-columns:123px minmax(0,1fr);border-bottom:1px solid #dce4ea}
+.hva-field>strong{background:#f3f6fa;padding:12px 10px;font-size:12px}
+.hva-field>div{padding:8px 12px;display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap;overflow-wrap:anywhere}
+.hva-field label,.hva-items label,.hva-bar label{flex:none;font-size:12px;gap:3px;white-space:nowrap}
+.hr-reg-dialog :is(.hva-field,.hva-items,.hva-history-select) label input:is([type=radio],[type=checkbox]){width:14px;min-height:14px;height:14px;flex:0 0 14px;margin:0}
+.hva-history-select table{min-width:450px}
+.hva-history-select tbody tr{cursor:pointer}
+.hva-history-select tbody tr:has(:checked){background:#edf6ff}
+.hva .hr-reg-bar details>div{width:175px}
+.hva .hr-scroll table{border-collapse:separate;border-spacing:0}
+.hva .hr-scroll tr>*{border-width:0 1px 1px 0}
+.hva .hr-scroll tr>*:first-child{border-left-width:1px}
+.hva .hr-scroll th:nth-child(5){width:55%}
+.hva .hr-scroll tfoot td{background:#fff9d9}
+.hva .hr-scroll tr.hva-active td{background:#eaf5ff}
+.hva-field label input,.hva-items label input{flex:none;min-height:0}
+.hva-pick,.hva-note{width:100%}
+.hva-pick summary{display:flex;align-items:center;justify-content:space-between;padding:4px 8px;border:1px solid #ccd5e0}
+.hva-pick>div{display:grid;gap:6px;padding:8px;max-height:150px;overflow:auto}
+.hva-pick small{color:#55718c}
+.hva-note summary{color:#156bb3}
+.hva-note textarea{width:100%;margin-top:8px}
+dialog:has(.hva-items,.hva-pop){width:min(810px,95vw)}
+.hva-items{display:grid;grid-template-columns:142px minmax(0,1fr);gap:12px}
+.hva-items button{width:100%;text-align:left;padding:9px}
+.hva-items table{min-width:352px}
+.hva-items td:last-child{text-align:center}
+.hva-pop .hr-scroll{max-height:46vh;margin-bottom:10px}
+.hva-pop [data-filters]{border-top:1px solid #e4e9ed;padding-top:9px}
+.hva-status{background:none;border:0;padding:0;color:#3b5269}
+.hva-examples,.hr-reg .hr-directory:has(.hva-panel){display:grid;gap:12px;grid-template-columns:minmax(0,1fr) minmax(224px,22%)}
+.hr-reg .hr-directory:has(.hva-panel){grid-template-columns:230px minmax(0,1fr) minmax(224px,21%)}
+.hva-panel{display:grid;gap:12px;padding:14px;border:1px solid #accce9;border-top:3px solid #277cbf;align-self:start;position:sticky;top:10px;background:white;overflow-wrap:anywhere}
+.hva-panel .hva-bar{margin:0;font-size:12px}
+.hva-panel .hva-bar button{padding-inline:6px}
+.hva-attention{box-shadow:inset 0 0 0 2px #f0af43;background:#fffbef}
+@media(max-width:1220px){
+  .hr-reg .hr-directory:has(.hva-panel){grid-template-columns:minmax(0,1fr) 230px}
+  .hr-reg .hr-directory:has(.hva-panel) .hr-list{grid-column:1/-1}
+  .hr-reg .hr-directory:has(.hva-panel) .hr-people{max-height:130px}
+}
+@media(max-width:980px){
+  .hva-layout,.hva-examples,.hr-reg .hr-directory:has(.hva-panel){grid-template-columns:minmax(0,1fr)}
+  .hva [data-groups]{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(205px,100%),1fr));gap:6px}
+  .hva-card{margin:0}
+  .hva-panel{position:static;grid-row:1;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:10px}
+  .hva-panel .hva-guide,.hva-panel .hva-bar{grid-column:1/-1}
+}
+@media(max-width:630px){
+  .hva-items{grid-template-columns:minmax(0,1fr)}
+  .hva-items button{width:auto;padding:5px}
+  .hva-field{grid-template-columns:96px minmax(0,1fr)}
+  .hva-field>strong,.hva-field>div{padding:8px}
+  .hva-bar h2{flex-basis:100%}
+  .hva-pop .hr-scroll table{min-width:438px}
+  .hva-drawer b{margin:0}
+}
