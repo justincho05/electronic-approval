@@ -1,18 +1,19 @@
 const hrInfo = (() => {
-  const register=code=>open(false,true,false,0,code)
+  const register=(code,audit)=>open(false,true,false,0,code,audit)
+  const validation=()=>open(false,false,false,'validation')
   const leaveApproval=()=>open(false,false,false,'leave')
   const card=code=>open(false,false,true,0,code)
   const review=()=>open(false,false,false,'review')
   const upload=kind=>open(false,false,false,kind)
   const bulk=()=>open(false,false,false,'bulk')
-  function open(personal=false,registration=false,record=false,kind=0,code) {
+  function open(personal=false,registration=false,record=false,kind=0,code,audit) {
     if (!leave()) return
     dirty=false
     workDoc=null
     view='hr'
     document.body.classList.remove('fold')
     chrome()
-    const title = kind==='leave' ? '휴직신청승인' : kind==='review' ? '인사정보변경승인' : kind==='bulk' ? '인사정보일괄변경' : kind ? hrUpload.title(kind) : record ? '인사기록카드' : registration ? '인사정보등록' : personal ? '개인인사정보조회' : '인사정보조회'
+    const title = kind==='validation' ? '인사데이터검증' : kind==='leave' ? '휴직신청승인' : kind==='review' ? '인사정보변경승인' : kind==='bulk' ? '인사정보일괄변경' : kind ? hrUpload.title(kind) : record ? '인사기록카드' : registration ? '인사정보등록' : personal ? '개인인사정보조회' : '인사정보조회'
     $('aside .blue strong').textContent = '임직원업무관리'
     $('aside .tree').innerHTML = `
       ${btn(ic('grid')+'결재 HOME','go()','root')}
@@ -23,6 +24,7 @@ const hrInfo = (() => {
       </details>
       <details open><summary>${ic('folder')}인사관리</summary>
         <details open class="hr-branch"><summary>인사정보</summary>
+          ${btn('인사데이터검증','hrInfo.validation()','child'+(kind==='validation'?' on':''))}
           ${btn('인사정보등록','hrInfo.register()','child'+(registration?' on':''))}
           ${btn('인사기록카드','hrInfo.card()','child'+(record?' on':''))}
           ${[1,2].map(i=>btn(hrUpload.title(i),'hrInfo.upload('+i+')','child'+(kind===i?' on':''))).join('')}
@@ -35,12 +37,13 @@ const hrInfo = (() => {
     app.innerHTML = `<div class="heading"><h1>${title}</h1><div class="grow"></div>
       <small class="hr-demo">체험판 · ${registration||record||kind?'인사팀 관리자':'가상 사용자 본인 조회'}</small></div><div class="hr-work"></div>`
     const root = app.querySelector('.hr-work')
-    if (kind==='leave') hrLeave.mount(root)
+    if (kind==='validation') hrValidation.mount(root)
+    else if (kind==='leave') hrLeave.mount(root)
     else if (kind==='review') hrReview.mount(root)
     else if (kind==='bulk') hrBulk.mount(root)
     else if (kind) hrUpload.mount(root,kind)
     else if (record) hrRecordCard.mount(root,code)
-    else if (registration) hrRegistration.mount(root,code)
+    else if (registration) hrRegistration.mount(root,code,audit)
     else if (personal) personalView(root)
     else hrDirectory.mount(root)
     window.scrollTo(0,0)
@@ -84,5 +87,5 @@ const hrInfo = (() => {
     root.querySelector('button').onclick=verify
     verify()
   }
-  return {open,register,card,upload,bulk,review,leaveApproval}
+  return {open,register,card,upload,bulk,review,leaveApproval,validation}
 })()
