@@ -55,14 +55,9 @@ const hrInfo = (() => {
 
   function personalView(root,applying=false) {
     const person = hrRecords.visible()[0]
-    let tab='사용자기본정보', section='인적사항'
     root.innerHTML = `<div class="hr-locked">${ic('user',32)}
       <p>사용자 확인 후 ${applying?'본인의 인사정보 변경을 신청':'개인정보를 조회'}할 수 있습니다.</p>
       <button type="button">사용자 확인</button></div>`
-    function draw() {
-      if (person.id!==me || !root.isConnected) return
-      root.innerHTML=hrViews.personal(person,tab,section)
-    }
     function verify() {
       modal.innerHTML = `<div class="hr-check">
         <span>${ic('user',25)}</span><h2>가상 사용자 확인</h2>
@@ -75,18 +70,7 @@ const hrInfo = (() => {
         modal.close()
         if (person.id!==me || !root.isConnected) return
         if (applying) return hrPersonalRequest.mount(root)
-        draw()
-        root.onclick = event=>{
-          const button = event.target.closest('[data-tab],[data-section]')
-          if (!button) return
-          const fromCard = !!button.closest('.hr-card')
-          if (button.dataset.tab) tab=button.dataset.tab
-          else {section=button.dataset.section;tab='상세정보'}
-          draw()
-          if (fromCard) window.scrollTo(0,0)
-          const active = button.dataset.tab ? '.hr-tabs' : '.hr-sections'
-          root.querySelector(active+' [aria-pressed="true"]')?.focus({preventScroll:true})
-        }
+        hrPersonal.mount(root)
       }
       modal.showModal()
     }

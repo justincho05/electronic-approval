@@ -33,14 +33,25 @@ const hrDirectoryData=(()=>{
     const selected=state.directory?.items
     return selected===undefined?[...defaults]:items.filter(g=>Array.isArray(selected) && selected.includes(g))
   }
+  const personalItems=[...hrRecords.sections,'책정임금']
   function settings(state) {
-    return {items:selectedItems(state),managers:structuredClone(state.directory?.managers || {})}
+    const dir=state.directory || {}, selected=dir.personalItems
+    return {items:selectedItems(state),managers:structuredClone(dir.managers || {}),
+      personalItems:selected===undefined?[...hrRecords.sections]:personalItems.filter(g=>Array.isArray(selected) && selected.includes(g)),
+      personalRange:dir.personalRange==='전체'?'전체':'현재',
+      // 기존에 조직장에게 부여한 전체 계약 조회 범위는 유지한다.
+      managerRange:dir.managerRange || (dir.items?.includes('책정임금')?'전체':'현재')}
   }
   function save(snapshot,draft) {
     if (!reg.isAdmin()) throw Error('인사팀 가상 사용자만 저장할 수 있습니다.')
     const {state}=snapshot
     const directory={...state.directory}
     if (draft.items) directory.items=items.filter(g=>draft.items.includes(g))
+    if (draft.personalItems) directory.personalItems=personalItems.filter(g=>draft.personalItems.includes(g))
+    for (const key of ['personalRange','managerRange']) if (Object.hasOwn(draft,key)) {
+      if (!['현재','전체'].includes(draft[key])) throw Error('책정임금 조회 범위를 확인하세요.')
+      directory[key]=draft[key]
+    }
     if (draft.managers) directory.managers=validateManagers(state,draft.managers)
     reg.write(snapshot,{...state,directory})
   }
@@ -62,8 +73,10 @@ const hrDirectoryData=(()=>{
     }
     return result
   }
-  function wages(p) {
-    return (p.책정임금 || []).flatMap(({적용시작연월,적용종료연월,하루시간,지급항목})=>
+  function wages(p,range) {
+    const month=today().slice(0,7)
+    return (p.책정임금 || []).filter(r=>range==='전체' || (r.적용시작연월<=month && month<=r.적용종료연월))
+      .flatMap(({적용시작연월,적용종료연월,하루시간,지급항목})=>
       지급항목.map(r=>{
         const [연봉,월급,일급,시급]=hrPayrollData.convert(+r.연봉,+하루시간).map(money)
         return {적용시작연월,적용종료연월,하루시간,지급항목:r.코드,연봉,월급,일급,시급}
@@ -87,7 +100,7 @@ const hrDirectoryData=(()=>{
     const history=card.queryRows(p,state)
     for (const g of sections.flatMap(card.names)) {
       if (g==='인적사항') continue
-      if (g==='책정임금') {person.records[g]=wages(p);continue}
+      if (g==='책정임금') {person.records[g]=wages(p,state.directory.managerRange ?? '전체');continue}
       const fields=columns[g].split(' ')
       person.records[g]=(history[g] || rows[g] || []).map(r=>Object.fromEntries(fields.map(k=>[k,r[k]])))
     }
@@ -104,5 +117,5 @@ const hrDirectoryData=(()=>{
     const people=state.rows.flatMap((p,id)=>(managed?matches(p,rule.targets):p===own)?[project(state,p,id,sections)]:[])
     return {managed,people}
   }
-  return {kinds,columns,items,managers,targets,matches,settings,save,read}
+  return {kinds,columns,items,personalItems,managers,targets,matches,settings,save,read,wages}
 })()
