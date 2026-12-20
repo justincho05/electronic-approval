@@ -1,5 +1,6 @@
 const hrInfo = (() => {
-  const register=()=>open(false,true)
+  const register=code=>open(false,true,false,0,code)
+  const leaveApproval=()=>open(false,false,false,'leave')
   const card=code=>open(false,false,true,0,code)
   const review=()=>open(false,false,false,'review')
   const upload=kind=>open(false,false,false,kind)
@@ -11,7 +12,7 @@ const hrInfo = (() => {
     view='hr'
     document.body.classList.remove('fold')
     chrome()
-    const title = kind==='review' ? '인사정보변경승인' : kind==='bulk' ? '인사정보일괄변경' : kind ? hrUpload.title(kind) : record ? '인사기록카드' : registration ? '인사정보등록' : personal ? '개인인사정보조회' : '인사정보조회'
+    const title = kind==='leave' ? '휴직신청승인' : kind==='review' ? '인사정보변경승인' : kind==='bulk' ? '인사정보일괄변경' : kind ? hrUpload.title(kind) : record ? '인사기록카드' : registration ? '인사정보등록' : personal ? '개인인사정보조회' : '인사정보조회'
     $('aside .blue strong').textContent = '임직원업무관리'
     $('aside .tree').innerHTML = `
       ${btn(ic('grid')+'결재 HOME','go()','root')}
@@ -27,17 +28,19 @@ const hrInfo = (() => {
           ${[1,2].map(i=>btn(hrUpload.title(i),'hrInfo.upload('+i+')','child'+(kind===i?' on':''))).join('')}
           ${btn('인사정보일괄변경','hrInfo.bulk()','child'+(kind==='bulk'?' on':''))}
           ${btn('인사정보변경승인','hrInfo.review()','child'+(kind==='review'?' on':''))}
+          ${btn('휴직신청승인','hrInfo.leaveApproval()','child'+(kind==='leave'?' on':''))}
           ${btn('인사정보조회','hrInfo.open()','child'+(personal||registration||record||kind?'':' on'))}
         </details>
       </details>`
     app.innerHTML = `<div class="heading"><h1>${title}</h1><div class="grow"></div>
       <small class="hr-demo">체험판 · ${registration||record||kind?'인사팀 관리자':'가상 사용자 본인 조회'}</small></div><div class="hr-work"></div>`
     const root = app.querySelector('.hr-work')
-    if (kind==='review') hrReview.mount(root)
+    if (kind==='leave') hrLeave.mount(root)
+    else if (kind==='review') hrReview.mount(root)
     else if (kind==='bulk') hrBulk.mount(root)
     else if (kind) hrUpload.mount(root,kind)
     else if (record) hrRecordCard.mount(root,code)
-    else if (registration) hrRegistration.mount(root)
+    else if (registration) hrRegistration.mount(root,code)
     else if (personal) personalView(root)
     else hrDirectory.mount(root)
     window.scrollTo(0,0)
@@ -81,5 +84,5 @@ const hrInfo = (() => {
     root.querySelector('button').onclick=verify
     verify()
   }
-  return {open,register,card,upload,bulk,review}
+  return {open,register,card,upload,bulk,review,leaveApproval}
 })()

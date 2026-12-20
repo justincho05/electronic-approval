@@ -14,7 +14,7 @@ const hrRegistration = (() => {
     }
     return true
   }
-  function mount(root) {
+  function mount(root,code) {
     if (!access(root,'인사정보등록',hrInfo.register)) return
     let snapshot
     try {snapshot=data.read()}
@@ -143,6 +143,15 @@ const hrRegistration = (() => {
       if (draft && !original) rows.push(draft)
       if (!rows.length) return toast('검증할 사원이 없습니다.')
       dialogs.validate(rows)
+    }
+    if (code) {
+      const target=snapshot.state.rows.find(p=>p.사원코드===code)
+      if (target) {
+        tab=1
+        select(target)
+        list.saved(target)
+        find('[data-period="휴직"]')?.focus({preventScroll:true})
+      }
     }
     root.addEventListener('click',e=>{if (!menu.contains(e.target)) menu.open=false})
   }

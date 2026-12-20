@@ -1,0 +1,92 @@
+/* 관리자 휴직신청승인 */
+.hl{container-type:inline-size}
+.hl :is(input[type=checkbox],summary){cursor:pointer;accent-color:var(--hr-blue)}
+.hl .hr-reg-bar label{display:inline-flex;gap:5px;align-items:center}
+.hl .hr-filterrow{display:grid;grid-template-columns:minmax(365px,1.55fr) repeat(2,minmax(145px,1fr)) auto}
+.hl .hr-filter{width:100%;display:grid;grid-template-columns:auto minmax(0,1fr)}
+.hl .hr-filter :is(input,button,select){height:29px;width:100%;min-width:0;font-weight:400;font-size:12px}
+.hl .hl-date{grid-template-columns:89px minmax(0,1fr) auto minmax(0,1fr);gap:4px}
+.hl #hr-extra .hr-filterrow{grid-template-columns:repeat(2,minmax(180px,275px))}
+.hl-cards{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin:12px 0 14px}
+.hl-cards button{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:4px 10px;border-color:#d8e1ea;
+  padding:10px 12px;min-height:68px;border-radius:6px;text-align:left;font-size:12px;word-break:keep-all}
+.hl-cards button[aria-pressed=true]{border-color:#328cd3;background:#eff8ff;box-shadow:0 2px 5px #23508712}
+.hl-cards svg{grid-row:span 2;border-radius:50%;color:#3978aa;background:#edf5ff;box-sizing:content-box;padding:9px}
+.hl-cards [aria-pressed=true] svg{background:#daedff}
+.hl-cards b{font-size:16px;color:#193753}
+.hl-work{display:grid;grid-template-columns:minmax(0,1fr) minmax(482px,32%);gap:14px}
+.hl-work>section{min-width:0}
+.hl-top,.hl-counts,.hl-tools{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.hl-top{justify-content:space-between;min-height:38px;padding:3px 0 7px}
+.hl-top h2{margin:0;overflow-wrap:anywhere}
+.hl-top h2:before{content:'';width:4px;height:4px;background:#2e5c80}
+.hl-top h2 span,.hl-panel summary,.hl-list button{color:#146eb8}
+.hl-counts button{display:flex;gap:8px;justify-content:space-between;align-items:center;padding:4px 9px;min-height:24px;
+  font-size:12px;border-color:#c4d4e2;color:#4d5d6a}
+.hl-counts [data-status="미반영"]{color:#906000;border-color:#e5c475}
+.hl-counts [data-status="반영완료"]{color:#127564;border-color:#78bdb0}
+.hl-counts [data-status="반영취소"]{color:#b14336;border-color:#e5a7a2}
+.hl-counts button[aria-pressed=true]{background:#526a80;border-color:#526a80;color:white}
+.hl-list,.hl-panel{border:1px solid var(--hr-edge);border-top:2px solid #758493}
+.hl-list{min-height:305px;max-height:58vh}
+.hl .hr-scroll table,.hr-reg-dialog .hl-codes table{width:100%;table-layout:auto;border-collapse:separate;border-spacing:0;border-top:0}
+.hl .hr-scroll :is(th,td){height:36px;white-space:nowrap;padding:4px 7px;border:0;border-right:1px solid #e3e8ed;border-bottom:1px solid #e3e8ed}
+.hl .hr-scroll th{background:#f7f9fb}
+.hl-list table :is(td,th){padding:4px;font-size:11.5px}
+.hl-list th{position:sticky;top:0;z-index:1}
+.hl-list tr{cursor:pointer}
+.hl-list td{background:#fff}
+.hl-list tr:hover td{background:#f5faff}
+.hl-list [aria-selected=true] td{background:#e6f4ff}
+.hl-list tr>:last-child{border-right:0}
+.hl-list button{padding:1px 3px;background:transparent;border:0;min-height:24px;font-size:12px}
+.hl-list th button{color:inherit;font-weight:600}
+.hl-list button:disabled{opacity:.3;cursor:default}
+.hl-list tr>:nth-last-child(3){position:sticky;right:0;box-shadow:-1px 0 #dde5ed}
+.hl-list th:nth-last-child(3){z-index:2}
+.hl-badge{display:inline-block;background:#fff0c3;color:#865000;min-width:60px;padding:3px 7px;border-radius:12px;font-weight:600;font-size:11px}
+.hl-badge[data-state="반영완료"]{background:#d8f5ef;color:#006858}
+.hl-badge[data-state="반영취소"]{background:#ffe4e1;color:#a8332a}
+.hl-badge[data-state="확인필요"]{background:#eaebf4;color:#464f70}
+.hl-info,.hl-panel p,.hl-caption{font-size:12px;line-height:1.6;color:#526b80;margin:8px 0}
+.hl-panel{padding:0 10px 12px}
+.hl-caption{display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap}
+.hl-caption button{padding:3px 7px;font-size:12px;color:#1767aa}
+.hl-panel details{margin-top:9px;border-top:1px solid var(--hr-edge)}
+.hl-panel summary{font-weight:600;padding:10px 0}
+.hl-panel .hl-warning{color:#9c4409;background:#fff4e3;padding:8px}
+.hl-tools{justify-content:flex-end;margin:-35px 0 8px auto;width:fit-content;position:relative}
+.hl-tools button{font-size:12px;min-height:24px;padding:2px 7px}
+.hl-panel .hr-scroll{max-height:255px}
+.hl-panel .hr-scroll :is(th,td){font-size:11px;padding:3px}
+.hl-panel :is(input,select){font-size:12px;padding:3px}
+.hl-panel input[type=date]{width:118px;min-width:0}
+.hl-panel input[type=number]{width:55px;min-width:0}
+.hl-panel select{width:78px}
+.hl-panel textarea{resize:vertical;padding:8px;width:100%;font-size:13px}
+.hl-panel :disabled{background:#f3f5f7;color:#526376}
+.hr-reg-dialog .hl-codes{max-height:46vh}
+.hr-reg-dialog .hl-codes :is(td,th){text-align:center;white-space:nowrap}
+@container (max-width:1160px){
+  .hl-cards button{padding:9px;column-gap:6px}
+  .hl-cards svg{padding:5px;width:18px;height:18px}
+}
+@container (max-width:1080px){
+  .hl-work{grid-template-columns:minmax(0,1fr)}
+  .hl-cards{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .hl-cards button{min-height:57px}
+  .hl-list{min-height:140px;max-height:42vh}
+  .hl .hr-filterrow{grid-template-columns:repeat(2,minmax(0,1fr)) auto}
+  .hl .hl-date{grid-column:1/-1;max-width:425px}
+}
+@container (max-width:520px){
+  .hl .hr-filterrow,.hl #hr-extra .hr-filterrow{grid-template-columns:minmax(0,1fr)}
+  .hl .hl-date{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}
+  .hl-date select{grid-column:1/-1}
+  .hl-cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .hl-cards button{font-size:11px;min-height:50px}
+  .hl-cards b{font-size:14px}
+  .hl-counts button{padding:4px 6px;gap:5px}
+  .hl-list tr>:nth-last-child(3){position:static}
+  .hl-tools{margin-top:0}
+}
