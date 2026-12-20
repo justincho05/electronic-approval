@@ -87,8 +87,11 @@ const hrViews = (() => {
     const buttons = allowed.map(name=>`<button type="button" data-section="${name}" aria-pressed="${section===name}">
       ${ic(icons[name] || 'file',17)}${name}</button>`).join('')
     const records = personal ? hrRecords.history(p) : {}
+    const extra=personal && section==='인적사항'?hrRequestData.approved(p):{}
+    const added=Object.keys(extra)
     const content = section==='인적사항'
-      ? `<h2>${ic('user',18)} 인적사항</h2>${fields(personal?privateRows:employeeRows,p.info)}`
+      ? `<h2>${ic('user',18)} 인적사항</h2>${fields(personal?privateRows:employeeRows,p.info)}`+
+        (added.length?'<h2>승인된 추가 정보</h2>'+fields(Array.from({length:Math.ceil(added.length/2)},(_,i)=>added.slice(i*2,i*2+2)),extra):'')
       : groups(section).map(n=>table(n,records[n])).join('')
     return `<div class="hr-sections">${buttons}</div>${content}`
   }

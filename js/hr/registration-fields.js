@@ -4,11 +4,11 @@ const hrRegistrationFields = (() => {
   const radio=(...values)=>({radio:values})
   const yesNo=radio('적용','미적용')
   const masked=(p,label)=>['예시 '+p.사원코드, '마스킹 '+label+' · '+p.사원시퀀스]
+  const bank=['예시은행 · ****-01','가상은행 · ****-02']
   function schema(p,state) {
     const domestic=p.내외국인여부==='내국인', active=p.근태적용여부==='적용'
     const countries=data.options(state,'국적(관리용)')
     const custom=p.기타근무시간==='기타근무'
-    const bank=['예시은행 · ****-01','가상은행 · ****-02']
     // 실제 식별번호나 계좌를 입력받지 않고 선택형 예시로만 분기를 연습한다.
     return [
       [['인적정보',[
@@ -118,5 +118,5 @@ const hrRegistrationFields = (() => {
     if (k==='근태적용여부' && v==='미적용') p.출퇴근적용여부='미적용'
     if (k==='기타근무시간' && v==='표준근무') p.근무시간코드=''
   }
-  return {draw,assign,selectOptions,value,masked}
+  return {draw,assign,selectOptions,value,masked,bank}
 })()

@@ -1,0 +1,65 @@
+/* 마이페이지 · 인사정보변경신청 */
+.hpr .hr-summary{min-height:94px;padding:14px 22px;grid-template-columns:auto 1fr 1.3fr}
+.hpr .hr-summary b{font-size:15px}
+.hpr-info{font-size:12px;color:#49637e;border-left:1px solid #d7e3ef;padding-left:22px;line-height:1.9}
+.hpr .hr-tabs{margin:14px 0 0}
+.hpr .hr-tabs button{padding:10px 16px}
+.hpr-content{container-type:inline-size}
+.hpr .hr-reg-bar details>div{width:144px}
+.hpr .hr-reg-cell.hpr-wide{grid-column:1/-1;grid-template-columns:minmax(96px,14.5%) minmax(0,1fr)}
+.hpr .hr-reg-cell>strong{gap:4px;flex-wrap:wrap}
+.hpr .hr-reg-cell strong small{font-size:11px;white-space:nowrap}
+.hpr .hr-reg-cell input[data-key=우편번호]{max-width:170px}
+.hpr .hr-reg-cell output{color:#49637e}
+.hpr h2 button{margin-left:auto}
+.hpr .hpr-wait,.hpr .hpr-wait strong,.hpr .hpr-wait :is(input,select){color:#1269bd}
+.hpr .hpr-rejected,.hpr .hpr-rejected strong,.hpr .hpr-rejected :is(input,select){color:#bc342a}
+.hpr .hpr-wait strong,.hpr .hpr-wait input:disabled,.hpr .hpr-wait select:disabled{background:#edf6ff}
+.hpr .hpr-rejected strong,.hpr .hpr-rejected input:disabled,.hpr .hpr-rejected select:disabled{background:#fff4f1}
+.hpr-note{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;padding:8px 10px;overflow-wrap:anywhere;background:#f6f9fc}
+.hpr-note.hpr-rejected{background:#fff5f2}
+.hpr-note label{margin-left:auto;flex:none;color:inherit}
+.hpr-note input,.hpr .hpr-file input,.hr-reg-dialog :is(.hpr-filters,.hpr-cancel) input[type=checkbox]{flex:0 0 14px;width:14px;height:14px;min-height:0;vertical-align:middle;margin:0 4px 0 0;accent-color:#177acd}
+.hpr .hr-scroll table{min-width:100%}
+.hpr .hr-scroll :is(td,th){padding:5px 7px;white-space:nowrap}
+.hpr .hr-scroll th{height:34px}
+.hpr .hr-scroll td[colspan]{text-align:left;white-space:normal}
+.hpr .hr-scroll :is(input:not([type=checkbox]),select){width:132px;min-height:28px}
+.hpr .hr-scroll :disabled{background:#f5f7f9;color:#657789}
+.hpr .hr-scroll .hpr-remove [data-key]{text-decoration:line-through}
+.hpr .hr-scroll em{color:#cc3939}
+.hpr .hr-scroll tr>:first-child:not([colspan]){position:sticky;left:0;background:#f7f9fb}
+.hpr .hr-scroll tr>:nth-child(2){position:sticky;left:40px;background:#f7f9fb}
+.hpr .hr-scroll tr>:first-child:not([colspan]){min-width:40px}
+.hpr .hr-scroll .hpr-file{font-size:12px}
+dialog:has(.hpr-history){width:min(1120px,96vw)}
+.hpr-history{min-width:0}
+.hpr-filters{display:flex;align-items:center;flex-wrap:wrap;gap:10px 18px;padding:12px;border:1px solid #d4dfec}
+.hpr-filters>div{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.hpr-filters label{flex:none;font-size:12px}
+.hpr-filters select{width:115px}
+.hpr-filters button{display:flex;align-items:center;gap:4px;margin-left:auto}
+.hpr-history p{padding:8px 0}
+.hpr-history .hr-scroll{max-height:48vh;min-height:180px}
+.hpr-history .hr-scroll table{table-layout:auto;border-top:1px solid #8a9caf}
+.hpr-history .hr-scroll :is(th,td){border-color:#dfe4ec;padding:7px;text-align:center;white-space:nowrap}
+.hpr-history .hr-scroll th{position:sticky;top:0;background:#f6f8fb}
+.hpr-history .hr-scroll tbody tr:hover{background:#f4faff}
+.hpr-history .hr-scroll td:is(:nth-child(6),:nth-child(7),:last-child){min-width:105px;max-width:230px;white-space:normal}
+.hpr-confirm,.hpr-cancel{margin:0;padding:0;max-height:44vh;overflow:auto}
+.hpr-confirm li,.hpr-cancel label{padding:10px;border-bottom:1px solid #dee5ed;overflow-wrap:anywhere;line-height:1.75}
+.hpr-cancel small{display:block;color:#ad412e}
+.hpr :is(.hv-badge[data-status=재요청],.hv-badge[data-status=대기]),.hpr-history .hv-badge[data-status=재요청]{color:#1168b5;background:#e2f0ff}
+@container(max-width:690px){
+  .hpr .hr-reg-cell.hpr-wide{grid-template-columns:minmax(94px,27%) minmax(0,1fr)}
+}
+@media(max-width:900px){
+  .hpr .hr-summary{grid-template-columns:auto minmax(0,1fr);gap:9px;padding:12px}
+  .hpr-info{grid-column:1/-1;border:0;padding:0}
+  .hpr .hr-tabs button{padding-inline:11px}
+}
+@media(max-width:600px){
+  .hpr-filters{gap:8px;padding:8px}
+  .hpr-filters>div input{width:115px}
+  .hpr .hr-reg-cell>strong{padding-inline:4px}
+}
