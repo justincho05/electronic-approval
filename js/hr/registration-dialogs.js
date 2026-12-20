@@ -75,6 +75,7 @@ const hrRegistrationDialogs = (() => {
     }
     function draw() {
       list.innerHTML=rows.map((r,i)=>`<fieldset data-row="${i}"><legend>${kind} ${i+1}</legend>
+        ${kind==='휴직' && r._leave?`<p>${E(r.문서번호)} · 지급율 ${E(r.지급율)}% · 근속기간 ${E(r.근속기간인정여부)}</p>`:''}
         ${fields.map(k=>`<label>${label(k)}${control(r,k)}</label>`).join('')}
         <button type="button" data-remove="${i}">행 삭제</button></fieldset>`).join('') || '<p>등록된 이력이 없습니다.</p>'
     }
