@@ -134,7 +134,7 @@ const hrCardTools=(()=>{
     const records={...card.rows,...data.queryRows(p,state)}
     const parts=model.order.filter(g=>model.checked.includes(g) && data.enabled(state,g)).map(g=>{
       const body=data.groups[g]?pairs(data.groups[g].split(' '),g==='기본정보'?data.summary(p):card.info):
-        data.names(g).map(name=>(records[name] || []).map(r=>`<div>${g===name?'':name+' · '}${pairs(data.columns[name],r)}</div>`).join('')).join('')
+        data.names(g).map(name=>data.displayRows(name,records[name] || []).map(r=>`<div>${g===name?'':name+' · '}${pairs(data.columns[name],r)}</div>`).join('')).join('')
       return `<div class="hc-paper-part"><h3>${g}</h3>${body || '—'}</div>`
     })
     if (!parts.length) throw Error('출력물설정에서 사용 중인 항목을 선택하세요.')

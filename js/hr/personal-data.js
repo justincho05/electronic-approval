@@ -64,7 +64,7 @@ const hrPersonalData=(()=>{
       if (g==='인적사항') continue
       if (g==='책정임금') {records[g]=directory.wages(p,settings.personalRange);continue}
       const columns=hrRecords.columns[g].split(' ')
-      records[g]=(lookup[g] || rows[g] || []).map(r=>Object.fromEntries(columns.map(k=>[k,r[k]])))
+      records[g]=hrCardData.displayRows(g,lookup[g] || rows[g] || []).map(r=>Object.fromEntries(columns.map(k=>[k,r[k]])))
     }
     const names=Object.fromEntries(['영문','한자','일본어','중국어'].map(k=>[k,p['사원명('+k+')']]))
     return {...own,info,names,profile:values,companies:companies(p),policy:policy(state),sections,records,

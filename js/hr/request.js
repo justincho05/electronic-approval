@@ -76,11 +76,13 @@ const hrPersonalRequest=(()=>{
         <div class="hr-scroll"><table aria-label="${g} 정보"><thead><tr><th>번호</th><th>신청구분</th>
         ${fields.map(k=>`<th>${required.includes(k)?'<em>*</em> ':''}${k}</th>`).join('')}<th>첨부파일</th></tr></thead>
         <tbody>${rows.map((r,n)=>{
+          const [values]=hrCardData.displayRows(g,[r.values])
+          const shown=values===r.values?r:{...r,values}
           const link=r.links[0]
           const action=!canEdit || link?'':r.index===null?btn('drop','행 제거'):r.op==='삭제'?btn('restore','삭제 취소'):btn('delete','삭제')
           return `<tr data-row="${n}" class="${r.op==='삭제'?'hpr-remove':''}"><td>${n+1}</td>
             <td>${link?badge(link.status)+' '+link.op:r.op==='변경'?'':r.op} ${action || (!link && !draft?'—':'')}</td>
-            ${fields.map(k=>cell(g,r,k,n)).join('')}<td>${attachment(r)}</td></tr>
+            ${fields.map(k=>cell(g,shown,k,n)).join('')}<td>${attachment(r)}</td></tr>
             ${link?`<tr data-row="${n}"><td colspan="${fields.length+3}">${notes(r)}</td></tr>`:''}`
         }).join('')}</tbody></table></div>${rows.length?'':hrViews.empty()}</section>`
     }

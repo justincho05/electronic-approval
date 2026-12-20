@@ -46,7 +46,8 @@ const hrReviewDialogs=(()=>{
         <h3>${g===data.personal?'기본정보':g}</h3>
         <label><input type="checkbox" role="switch" data-visible="${g}" ${checked(cfg.visible)} ${disabled(g===data.personal)}>임직원 화면에 노출</label>
         ${draft.use?`<label><input type="checkbox" role="switch" data-auto="${g}" ${checked(cfg.auto)} ${disabled(!cfg.visible)}>자동승인</label>`:''}
-        </div>${preview(g)}</section>`
+        </div>${cfg.visible?'':'<p>숨긴 상태로 저장하면 이 영역의 수정가능·필수 설정과 자동승인이 초기화됩니다.</p>'}
+        ${preview(g)}</section>`
     }
     function draw() {
       const active=picked()

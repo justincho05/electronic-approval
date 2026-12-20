@@ -108,6 +108,38 @@ test('노출·편집·필수·코드·기본 유효성 및 인적정보 고정, 
   assert.equal(run('requests().length'),2)
 })
 
+test('숨김 저장은 그 영역만 초기화하고 다시 노출해도 필수·수정 제한과 자동승인을 복원하지 않는다',()=>{
+  const run=setup()
+  run(`const cfg=rev.defaults(), school=cfg.sections.학력
+    cfg.use=true;cfg.processor=second;school.auto=true
+    school.required.push('전공')
+    school.editable=school.editable.filter(k=>k!=='부전공')
+    cfg.sections.가족.required.push('관계')
+    const previous=JSON.stringify(requests())
+    rev.configure(ss,cfg)
+    school.visible=false;rev.configure(ss,cfg)
+    const hidden=rev.read().state.review.settings`)
+  assert.equal(run('JSON.stringify(hidden.sections.학력)'),run('JSON.stringify({...rev.defaults().sections.학력,visible:false})'))
+  assert.equal(run("hidden.sections.가족.required.includes('관계')"),true)
+  assert.equal(run('hidden.processor'),run('second'))
+  assert.throws(()=>run("submit({group:'학력',op:'신규',values:{학교명:'가상고등학교'}})"),/노출/)
+  run(`hidden.sections.학력.visible=true;rev.configure(ss,hidden)`)
+  assert.equal(run('JSON.stringify(requests())===previous'),true)
+  assert.throws(()=>run("submit({group:'학력',op:'신규',values:{부전공:'문학'}})"),/필수/)
+  run("submit({group:'학력',op:'신규',values:{학교명:'가상고등학교',부전공:'문학'}})")
+  assert.equal(run('requests().at(-1).items[0].status'),'대기')
+})
+
+test('이전 숨김 설정을 읽어도 원본을 쓰지 않고 기본 필수 및 계산 열 잠금을 지킨다',()=>{
+  const run=setup()
+  run(`const old=state().review.settings.sections.경력
+    Object.assign(old,{visible:false,auto:true,editable:['근무년한'],required:['담당업무']})
+    reg.write(ss,state())
+    const loaded=rev.read().state.review.settings.sections.경력`)
+  assert.equal(run('JSON.stringify(loaded)'),run('JSON.stringify({...rev.defaults().sections.경력,visible:false})'))
+  assert.equal(run('ss.raw===reg.read().raw'),true)
+})
+
 test('원본 변경 및 저장 실패 시 일괄 승인 전체 보존, 다른 탭과 충돌 거부',()=>{
   const run=setup()
   run(`reg.save(ss,{...p(first),'메일(인사)':'new@example.invalid'})

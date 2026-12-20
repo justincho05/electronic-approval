@@ -36,18 +36,24 @@ const hrReviewData=(()=>{
   const target=i=>table(i.group)?i.after[fields(i.group)[0]] || i.before[fields(i.group)[0]]:i.group
   const ensure=(ok,msg)=>{if (!ok) throw Error(msg)}
 
-  function defaults() {
-    const sections={}
-    for (const g of groups) sections[g]={visible:true,auto:false,
+  function sectionDefaults(g,visible=true) {
+    return {visible,auto:false,
       editable:fields(g).filter(k=>!fixed(k)),required:fields(g).filter(k=>mandatory(g,k))}
+  }
+  function defaults() {
+    const sections=Object.fromEntries(groups.map(g=>[g,sectionDefaults(g)]))
     return {use:false,processor:'',sections,personalFieldsVersion:2}
+  }
+  function resetHidden(sections) {
+    sections[personal].visible=true
+    for (const g of groups) if (!sections[g].visible) sections[g]=sectionDefaults(g,false)
   }
   function configure(snapshot,draft) {
     const state=structuredClone(snapshot.state), settings=structuredClone(draft)
+    resetHidden(settings.sections)
     for (const g of groups) {
       const section=settings.sections[g]
-      if (g===personal) section.visible=true
-      if (!section.visible || !settings.use) section.auto=false
+      if (!settings.use) section.auto=false
       section.editable=fields(g).filter(k=>!fixed(k) && (section.editable.includes(k) || mandatory(g,k)))
       section.required=section.editable.filter(k=>section.required.includes(k) || mandatory(g,k))
     }
@@ -240,6 +246,8 @@ const hrReviewData=(()=>{
         // 기존 설정에는 새 식별 항목을 자동으로 허용하지 않는다.
         cfg.personalFieldsVersion=2
       }
+      // 이전 버전에 남은 숨김 항목도 재노출 전에 기본값으로 읽는다.
+      resetHidden(cfg.sections)
       return
     }
     s.review={settings:defaults(),recipients:{},requests:[]}

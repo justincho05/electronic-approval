@@ -24,7 +24,8 @@ const hrRecordCard=(()=>{
     }
     form.oninput=e=>{
       if (!e.target.name) return
-      row[e.target.name]=e.target.value
+      const key=e.target.name
+      row[key]=name==='인사고과' && key==='점수'?e.target.value.trim():e.target.value
       recalc()
     }
     recalc()
@@ -72,7 +73,7 @@ const hrRecordCard=(()=>{
     }
     function table(g) {
       const readOnly=data.lookups.includes(g)
-      const rows=readOnly?data.queryRows(person,snapshot.state)[g] || []:draft.rows[g]
+      const rows=readOnly?data.queryRows(person,snapshot.state)[g] || []:data.displayRows(g,draft.rows[g])
       const cols=layout.visible(model,g)
       return `<div class="hc-table" data-table="${g}">
         ${!readOnly?`<div class="hc-row-tools"><b>${g} · ${rows.length}건</b><button data-add aria-label="${g} 추가">＋ 추가</button></div>`:''}
