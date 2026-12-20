@@ -140,7 +140,6 @@ const hrUploadData=(()=>{
       row[k]=v[k]
     }
     requireValue(Object.keys(row).length,'입력된 인사기록이 없습니다.')
-    if (name==='인사고과' && row.점수) requireValue(Number.isFinite(+row.점수) && +row.점수>=0,'고과 점수를 확인하세요.')
     const error=card.error(name,row)
     requireValue(!error,error)
     return {name,row:card.calculate(name,row)}

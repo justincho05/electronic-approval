@@ -118,6 +118,41 @@ test('날짜별 삭제는 직접 수정한 행, 이전 값과 수기 입력 내�
   assert.equal(run('u.undo(s,u.records,today(),true)'),0)
 })
 
+test('고과 점수는 엑셀과 직접 입력에서 같은 규칙을 쓰고 0점과 소수점도 변환한다',()=>{
+  const run=setup()
+  run(`me=reg.admin
+    const scores=['오입력','-1','Infinity','0x20','0','93.25','']
+    u.stage(s,scores.map(점수=>item('인사고과',{점수})))
+    const invalid=checkAll()`)
+  assert.equal(run('invalid.length'),4)
+  assert.equal(run("pending().every(r=>r.error===d.error('인사고과',r.values))"),true)
+  assert.equal(run("u.check(s,new Set(pending().slice(4).map(r=>r.id)),true).length"),0)
+  assert.equal(run('getCard().rows.인사고과.map(r=>r.점수).join()'),'0,93.25,')
+})
+
+test('현재 부서·직급·입사일 수정 후에도 초기 입사 발령과 엑셀 이력은 모든 조회에서 고정된다',()=>{
+  const run=setup()
+  run(`me=reg.admin
+    const getOrders=()=>d.queryRows(employee(),s.state).인사발령
+    const initialRole=getOrders()[0].발령후정보
+    u.stage(s,[item('인사발령')]);checkAll();checkAll(true)
+    const orders=JSON.stringify(getOrders())
+    reg.save(s,{...employee(),부서:'인사팀',직급:'부장',입사일:'2024-02-01'})`)
+  assert.equal(run('JSON.stringify(getOrders())===orders'),true)
+  assert.equal(run('d.queryRows(reg.blank(99),s.state).인사발령'),undefined)
+  run('me=0;const mine=hrRecords.visible()[0]')
+  assert.equal(run('mine.role'),'부장')
+  for (const expr of ['hrPersonalData.project(s.state,mine.code).records',
+    'hrDirectoryData.read().people[0].records','hrRecords.history(mine)']) {
+    const rows=run(expr+'.인사발령')
+    assert.equal(rows.length,2)
+    assert.equal(rows[0].발령후정보,run('initialRole'))
+    assert.equal(rows[0].발령일자,'2024-01-01')
+    assert.equal(rows[1].제목,'예시 이동')
+    assert.equal(rows[1]._uploadId,undefined)
+  }
+})
+
 test('인사발령 동일 호수의 일관성, 입퇴사, 겸직 제한과 기초코드 검증',()=>{
   const run=setup()
   run(`me=reg.admin

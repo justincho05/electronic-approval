@@ -54,12 +54,23 @@ const hrCardData=(()=>{
     if (name==='출장') return {...r,총비용:String(['교통비','식비','숙박비','활동비'].reduce((sum,k)=>sum+Number(r[k] || 0),0))}
     return r
   }
+  // 이전 월말 계산 오류는 조회용 복사본에서만 보정한다. 검증과 승인 원본 대조에는 저장값을 쓴다.
+  function displayRows(name,rows) {
+    if (name!=='경력') return rows
+    return rows.map(r=>{
+      if (!/-\d+일/.test(r.근무년한) && !/-\d+일/.test(r.경력인정기간)) return r
+      const corrected=career(r)
+      return corrected?{...r,...corrected}:r
+    })
+  }
   function error(name,r) {
     const first=columns[name]?.[0]
     if (first && !String(r[first] || '').trim()) return first+' 항목을 입력하세요.'
     for (const [k,v] of Object.entries(r)) {
       if (v==='' || v==null) continue
       if (dateFields.has(k) && !reg.validDate(v)) return k+' 날짜를 확인하세요.'
+      if (name==='인사고과' && k==='점수' && (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(String(v).trim()) || !Number.isFinite(+v)))
+        return '고과 점수를 확인하세요. 0 이상의 숫자를 입력하세요.'
       if (numberFields.includes(k) && (!Number.isFinite(+v) || +v<0 || (['반영률','경력인정률'].includes(k) && +v>100)))
         return k+' 값을 확인하세요.'
       if (masked(k) && !options({},k).includes(v)) return k+'는 예시만 선택할 수 있습니다.'
@@ -87,8 +98,7 @@ const hrCardData=(()=>{
       현주소:[p.우편번호,p.현주소,p.상세주소].filter(Boolean).join(' ')}
   }
   function queryRows(p,state) {
-    const result=ids.some(id=>hrRecords.employee(id).code===p.사원코드)
-      ?hrRecords.baseHistory({start:p.입사일,team:p.부서,role:p.직급}):{}
+    const result=hrRecords.baseHistory({code:p.사원코드})
     const orders=state?.cards?.byCode?.[p.사원코드]?.appointments
     if (orders?.length) result.인사발령=[...(result.인사발령 || []),...orders]
     return result
@@ -116,7 +126,7 @@ const hrCardData=(()=>{
     if (!card) return {}
     const rows={...card.rows}
     if (card.appointments?.length) rows.인사발령=[...hrRecords.baseHistory(person).인사발령,...card.appointments]
-    return Object.fromEntries(Object.entries(rows).map(([g,list])=>[g,list.map(r=>Object.fromEntries(
+    return Object.fromEntries(Object.entries(rows).map(([g,list])=>[g,displayRows(g,list).map(r=>Object.fromEntries(
       hrRecords.columns[g].split(' ').map(k=>[k,r[k]])))]))
   }
   function update(snapshot,patch,logs=[]) {
@@ -198,6 +208,6 @@ const hrCardData=(()=>{
     return card
   }
   return {tabs,groups,additional,lookups,sections,names,tables,columns,codes,numberFields,derived,dateFields,
-    options,enabled,career,calculate,error,get,summary,queryRows,tenureDays,project,history,update,commit,
+    options,enabled,career,calculate,displayRows,error,get,summary,queryRows,tenureDays,project,history,update,commit,
     removeImported,inspect,dependents,reflect}
 })()

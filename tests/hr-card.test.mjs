@@ -78,6 +78,67 @@ test('인정률과 복무기간 포함에 따라 가산 일수가 바뀌고 잘�
   assert.equal(run("d.calculate('출장',{식비:'30',교통비:'50'}).총비용"),'80')
 })
 
+test('월말은 해당 월의 마지막 날을 기준으로 삼고 인정일수는 양 끝 날짜를 포함한다',()=>{
+  const run=setup()
+  run(`const careerFor=(from,to,pct)=>d.career({입사일:from,퇴사일:to,경력인정률:pct})`)
+  for (const [from,to,n,length] of [
+    ['2025-01-31','2025-02-28',29,'1개월 1일'],
+    ['2024-01-31','2024-02-29',30,'1개월 1일'],
+    ['2024-02-29','2025-02-28',366,'1년 1일'],
+    ['2025-03-31','2025-04-30',31,'1개월 1일'],
+    ['2025-12-31','2025-12-31',1,'1일'],
+    ['2025-12-31','2026-01-30',31,'1개월 0일']
+  ]) {
+    const r=run(`careerFor('${from}','${to}',100)`)
+    assert.equal(r.인정일수,n)
+    assert.equal(r.근무년한,length)
+    assert.equal(r.경력인정기간,length)
+  }
+  assert.equal(run("careerFor('2025-01-31','2025-02-28',0).경력인정기간"),'0일')
+  assert.equal(run("careerFor('2025-01-31','2025-02-28',50).경력인정기간"),'14일')
+  assert.equal(run("hrRecords.tenure('2025-01-31','2025-02-27')"),'27일')
+  assert.equal(run("hrRecords.tenure('2025-01-31','2025-02-28')"),'1개월 0일')
+  assert.equal(run("hrRecords.tenure('2025-01-31','2025-01-30')"),'입사 예정')
+})
+
+test('이전 음수 경력은 조회와 인쇄에 바로잡아 표시하고 저장 원본은 재계산 전까지 유지한다',()=>{
+  const run=setup()
+  run(`me=reg.admin
+    draftCard.rows.경력.push({직장명:'월말 예시',입사일:'2025-01-31',퇴사일:'2025-02-28',
+      경력인정률:'100',근무년한:'1개월 -2일',경력인정기간:'1개월 -2일',인정일수:29})
+    reg.write(snap,{...snap.state,cards:{byCode:{DEMO001:draftCard}}})
+    const saved=snap.raw
+    me=0`)
+  for (const expr of ['hrPersonalData.project(snap.state,subject.사원코드).records',
+    'hrDirectoryData.read().people[0].records','hrRecords.history(hrRecords.visible()[0])']) {
+    const r=run(expr+'.경력[0]')
+    assert.equal(r.근무년한,'1개월 1일')
+    assert.equal(r.경력인정기간,'1개월 1일')
+  }
+  assert.doesNotMatch(run('tools.sheet(snap.state,subject)'),/-2일/)
+  assert.equal(run('reg.read().raw===saved'),true)
+  run(`me=reg.admin
+    const stored=d.get(snap.state,subject), [issue]=d.inspect(subject,stored)
+    Object.assign(stored.rows.경력[0],issue.result)
+    d.commit(snap,[{person:subject,card:stored}],'경력 오류검증')`)
+  assert.equal(run('reg.read().state.cards.byCode.DEMO001.rows.경력[0].근무년한'),'1개월 1일')
+  assert.equal(run('d.inspect(subject,d.get(snap.state,subject)).length'),0)
+})
+
+test('고과 점수 오류는 직접 저장도 막고 외국어 점수와 고과 미입력·0점·소수는 보존한다',()=>{
+  const run=setup()
+  run(`me=reg.admin
+    const grade=점수=>({고과명:'정기평가',점수})
+    draftCard.rows.인사고과.push(grade('오입력'))`)
+  assert.throws(()=>run('saveCard()'),/고과 점수/)
+  assert.equal(run('reg.read().raw'),null)
+  run(`draftCard.rows.인사고과=['','0','92.5'].map(grade)
+    draftCard.rows.외국어.push({외국어:'영어',점수:'Pass'})
+    saveCard();me=0`)
+  assert.equal(run("hrPersonalData.project(reg.read().state,'DEMO001').records.인사고과.map(r=>r.점수).join()"),',0,92.5')
+  assert.equal(run("d.get(reg.read().state,subject).rows.외국어[0].점수"),'Pass')
+})
+
 test('경력 불일치는 재계산할 수 있고 날짜가 없으면 자동 반영하지 않는다',()=>{
   const run=setup()
   run('const other=snap.state.rows[1], imported=d.get(snap.state,other), issues=d.inspect(other,imported)')

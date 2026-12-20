@@ -111,7 +111,7 @@ const hrDirectoryData=(()=>{
         continue
       }
       const fields=columns[g].split(' ')
-      person.records[g]=(history[g] || rows[g] || []).map(r=>Object.fromEntries(fields.map(k=>[k,r[k]])))
+      person.records[g]=card.displayRows(g,history[g] || rows[g] || []).map(r=>Object.fromEntries(fields.map(k=>[k,r[k]])))
     }
     return person
   }

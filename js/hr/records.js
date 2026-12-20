@@ -29,12 +29,19 @@ const hrRecords = (() => {
   const status = [['J01','재직'],['J02','파견'],['J03','휴직'],['J04','대기'],['J05','퇴직']]
 
   function tenure(start, end) {
+    if (end<start) return '입사 예정'
     const [y,m,d] = start.split('-').map(Number)
     const [ey,em,ed] = end.split('-').map(Number)
-    const months = (ey-y)*12+em-m-(ed<d ? 1 : 0)
-    if (months<0) return '입사 예정'
-    const anchor = new Date(Date.UTC(y,m-1+months,d))
-    const days = (Date.UTC(ey,em-1,ed)-anchor)/86400000
+    let months = (ey-y)*12+em-m
+    // 입사일과 같은 날이 없는 달은 말일을 기준으로 삼아 다음 달로 넘어가지 않게 한다.
+    const anchor = new Date(end)
+    anchor.setUTCMonth(em,0) // 다음 달의 0일은 종료 월의 말일
+    if (ed<Math.min(d,anchor.getUTCDate())) {
+      months--
+      anchor.setUTCDate(0)
+    }
+    anchor.setUTCDate(Math.min(d,anchor.getUTCDate()))
+    const days = (Date.parse(end)-anchor)/86400000
     return [months>=12 && Math.floor(months/12)+'년', months%12 && months%12+'개월', days+'일'].filter(Boolean).join(' ')
   }
 
@@ -60,8 +67,12 @@ const hrRecords = (() => {
     }
     return [hrCardData.project(hrRegistrationData.project(person,state),state)]
   }
+  // 예시 발령과 입사 교육은 현재 재직정보와 무관한 최초 가상 사원 기준이다.
+  const initialEmployees=ids.map(employee)
   const history=person=>({...baseHistory(person),...hrCardData.history(person)})
-  function baseHistory(person) {
+  function baseHistory({code}) {
+    const person=initialEmployees.find(p=>p.code===code)
+    if (!person) return {}
     return {
       인사발령:[{발령호수:'예시-01',발령일자:person.start,제목:'입사 발령',발령종목:'입사',
         발령내역:'신규 입사',발령후정보:person.team+' · '+person.role}],
