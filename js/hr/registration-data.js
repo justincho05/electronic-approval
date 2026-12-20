@@ -51,12 +51,32 @@ const hrRegistrationData = (() => {
   }
   function write(snapshot,next) {
     if (!isAdmin()) throw Error('인사팀 가상 사용자만 저장할 수 있습니다.')
+    persist(snapshot,next)
+  }
+  function persist(snapshot,next) {
     if (snapshot.raw!==localStorage.getItem(key)) throw Error('다른 창에서 인사정보를 수정했습니다. 새로고침 후 확인하세요.')
     const raw=JSON.stringify(next)
     try {localStorage.setItem(key,raw)}
     catch {throw Error('브라우저에 인사정보를 저장하지 못했습니다. 저장 공간을 확인하세요.')}
     snapshot.raw=raw
     snapshot.state=next
+  }
+  // 일반 사용자는 본인 신청 명령만 보낸다. 화면에서 보낸 사원코드, 설정이나 원본 전체를 저장하지 않는다.
+  const personalViews=new WeakMap()
+  function personalRequest(view,command) {
+    if (!ids.includes(me)) throw Error('가상 사용자를 확인하세요.')
+    const snapshot=read(), state=snapshot.state, code=hrRecords.employee(me).code
+    hrReviewData.initialize(state)
+    if (command) {
+      const version=personalViews.get(view)
+      if (version?.code!==code) throw Error('본인 신청 화면을 다시 열어 주세요.')
+      if (version.raw!==snapshot.raw) throw Error('다른 창에서 인사정보를 수정했습니다. 새로고침 후 확인하세요.')
+      hrRequestData.apply(state,code,command)
+    }
+    const result=hrRequestData.view(state,code)
+    if (command) persist(snapshot,state)
+    personalViews.set(result,{code,raw:snapshot.raw})
+    return result
   }
   function options(state,name) {
     const field=['거주지국','국적(신고용)'].includes(name)?'국적(관리용)':name
@@ -163,6 +183,6 @@ const hrRegistrationData = (() => {
     write(snapshot,{...state,rows,logs:[log,...state.logs]})
     return true
   }
-  return {admin,isAdmin,read,write,save,project,blank,options,codeNumber,codes,timeCodes,tabs,
+  return {admin,isAdmin,read,write,personalRequest,save,project,blank,options,codeNumber,codes,timeCodes,tabs,
     periodError,contractLimit,replacements,latest,errors,validDate}
 })()
