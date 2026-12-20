@@ -38,7 +38,7 @@ const hrInfo = (() => {
         </details>
       </details>`
     app.innerHTML = `<div class="heading"><h1>${title}</h1><div class="grow"></div>
-      <small class="hr-demo">체험판 · ${applying?'가상 사용자 본인 신청':registration||record||kind?'인사팀 관리자':'가상 사용자 본인 조회'}</small></div><div class="hr-work"></div>`
+      <small class="hr-demo">체험판 · ${applying?'가상 사용자 본인 신청':registration||record||kind?'인사팀 관리자':personal?'가상 사용자 본인 조회':'임직원 조회'}</small></div><div class="hr-work"></div>`
     const root = app.querySelector('.hr-work')
     if (applying) personalView(root,true)
     else if (kind==='validation') hrValidation.mount(root)
