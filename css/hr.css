@@ -75,6 +75,15 @@
 .hr-card .hr-empty{min-height:132px}
 .hr-basic{border:1px solid var(--hr-edge)}
 .hr-basic .hr-empty{min-height:clamp(250px,42vh,580px)}
+[data-hr-employees] .hr-card{min-width:0;overflow-wrap:anywhere}
+[data-hr-employees] .hr-card p{margin:0;line-height:1.5;font-weight:600}
+[data-hr-employees] .hr-card small{color:#536679;font-weight:400}
+[data-hr-employees] .hr-scroll table{width:100%;white-space:nowrap;table-layout:auto}
+.hr-target-search,.hr-target-list{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}
+.hr-target-search label:last-child{flex:1;min-width:170px}
+.hr-target-options{max-height:180px;overflow:auto;overflow-wrap:anywhere}
+.hr-target-list{border-block:1px solid #dfe4ea;padding:9px 0;color:#526880}
+.hr-target-list button{background:#edf7ff;border-color:#bfd8f0;color:#144d7c;white-space:normal;overflow-wrap:anywhere}
 dialog:has(>.hr-picker){width:min(560px,95vw)}
 dialog:has(>.hr-check){width:min(415px,94vw)}
 .hr-picker header{border-bottom:1px solid var(--hr-edge);padding-bottom:12px}

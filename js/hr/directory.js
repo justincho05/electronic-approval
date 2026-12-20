@@ -68,12 +68,28 @@ const hrDirectory = (() => {
     modal.showModal()
   }
 
+  // 다른 창에서 바뀐 권한이나 인사기록이 이전 목록과 코드도움에 남지 않도록 다시 읽는다.
+  window.addEventListener?.('storage',event=>{
+    if (event.key!==null && event.key!==hrRegistrationData.key) return
+    const root=document.querySelector('.hr-work[data-hr-employees]')
+    if (!root) return
+    if (modal.querySelector('.hr-picker')) modal.close()
+    mount(root)
+  })
   function mount(root) {
-    const people = hrRecords.visible()
+    root.dataset.hrEmployees=''
+    let scope
+    try {scope=hrDirectoryData.read()}
+    catch {root.textContent='저장된 인사정보를 읽을 수 없습니다. 브라우저 저장 상태를 확인하세요. 원본은 유지됩니다.';return}
+    const {people,managed}=scope
     const fields = hrRecords.filters(people)
     const selected = {}
-    let shown = people, current = people[0], tab = '기본정보'
-    root.innerHTML = `<div class="hr-filters">
+    let shown = people, current = people[0], tab = '기본정보', section
+    root.innerHTML = `<div class="hr-reg-bar">
+      <span>${managed?'조직장 · 관리대상 '+people.length+'명':'본인 조회'}</span>
+      ${hrRegistrationData.isAdmin()?`<button type="button" data-config="manager">조직장관리</button>
+        <button type="button" data-config="items">인사조회항목 설정</button>`:''}
+    </div><div class="hr-filters">
       <div class="hr-filterrow">${fields.slice(0,3).map(filterButton).join('')}
         <div class="hr-actions">
           <button type="button" aria-label="조회" data-run>${ic('search')}</button>
@@ -96,6 +112,10 @@ const hrDirectory = (() => {
       <div class="hr-result"></div>
     </div>`
 
+    for (const button of root.querySelectorAll('[data-config]')) button.onclick=()=>{
+      try {hrDirectorySettings.open(button.dataset.config,()=>mount(root))}
+      catch (err) {toast(err.message)}
+    }
     function filterButton(field) {
       return `<div class="hr-filter">${field.name}<button type="button" data-filter="${field.key}" aria-label="${field.name} 코드도움">
         <span>${field.title}</span>${ic('grid',13)}</button></div>`
@@ -111,7 +131,7 @@ const hrDirectory = (() => {
       list.innerHTML = shown.map(p=>`<button type="button" data-id="${p.id}" aria-pressed="${p===current}">
         <b>${E(p.name)}</b><span>${E(hrRecords.status.find(row=>row[0]===p.status)?.[1])}</span>
         <small>${E(p.code)} · ${E(p.team)}</small></button>`).join('') || hrViews.empty()
-      result.innerHTML = current ? hrViews.employee(current,tab) : hrViews.empty()
+      result.innerHTML = current ? hrViews.employee(current,tab,section) : hrViews.empty()
     }
     function run() {
       shown = hrRecords.query(people,selected,sort.value)
@@ -151,11 +171,15 @@ const hrDirectory = (() => {
       if (button) {current=shown.find(p=>p.id===+button.dataset.id);draw()}
     }
     result.onclick = event=>{
-      const button = event.target.closest('[data-tab]')
+      const button = event.target.closest('[data-tab],[data-section]')
       if (button && current) {
-        tab=button.dataset.tab
-        result.innerHTML=hrViews.employee(current,tab)
-        result.querySelector('.hr-tabs [aria-pressed="true"]').focus({preventScroll:true})
+        const fromCard=!!button.closest('.hr-card')
+        if (button.dataset.tab) tab=button.dataset.tab
+        else {section=button.dataset.section;tab='상세정보'}
+        result.innerHTML=hrViews.employee(current,tab,section)
+        const active=button.dataset.tab?'.hr-tabs':'.hr-sections'
+        result.querySelector(active+' [aria-pressed="true"]')?.focus({preventScroll:!fromCard})
+        if (fromCard) result.querySelector('.hr-tabs').scrollIntoView({block:'nearest'})
       }
     }
     draw()

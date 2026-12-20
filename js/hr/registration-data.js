@@ -190,6 +190,6 @@ const hrRegistrationData = (() => {
     write(snapshot,{...state,rows,logs:[log,...state.logs]})
     return true
   }
-  return {admin,isAdmin,read,write,personalRequest,save,project,blank,options,codeNumber,codes,timeCodes,tabs,
+  return {key,admin,isAdmin,read,write,personalRequest,save,project,blank,options,codeNumber,codes,timeCodes,tabs,
     periodError,contractLimit,replacements,latest,errors,validDate,tabOrder}
 })()
