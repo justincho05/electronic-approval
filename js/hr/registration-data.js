@@ -2,7 +2,9 @@
 const hrRegistrationData = (() => {
   const key = 'annecy.hr.registration.v1'
   const admin = dept.indexOf('인사팀')
-  const tabs = ['인적정보','재직정보','근태정보']
+  // 검증 결과가 가리키는 근태 탭 번호(2)는 유지하고 표시 순서만 구분한다.
+  const tabs = ['인적정보','재직정보','근태정보','급여정보']
+  const tabOrder = [0,1,3,2]
   const employment = hrRecords.employment.map(r=>r[1])
   const statuses = hrRecords.status.map(r=>r[1])
   const codes = {
@@ -11,6 +13,9 @@ const hrRegistrationData = (() => {
     직책:['팀원','파트장','팀장','실장','대표이사'], 직무:['기획','운영','경영','인사','재무','디자인'],
     직종:['사무직','관리직','생산직'], 급여형태:['월급','연봉','시급','일급'],
     근무지:['본사','지사','예시 공장'], 호봉:Array.from({length:10},(_,i)=>(i+1)+'호봉'),
+    계정유형:['급여','임원급여','생산직급여'], 감면유형:['중소기업 취업자','외국인 기술자','기타'],
+    감면대상:['청년','고령자','장애인','경력단절자','기타'],
+    'PD.책정임금':['기본급','직책수당','식대'],
     근무조:['주간조','교대 A조','교대 B조'], 프로젝트:['공통','프로젝트 A','프로젝트 B'],
     하위사업:['운영','개발'], 분류코드:['일반','현장'], 퇴직사유:['개인 사유','계약 만료','정년','기타'],
     외국인체류자격:['D-10','E-7','F-2','F-4','F-5','F-6'], 최종학력:['중졸','고졸','전문대졸','대졸','석사','박사'],
@@ -152,6 +157,7 @@ const hrRegistrationData = (() => {
       const msg=periodError(k,p[k],p)
       if (msg) add(1,k,msg,'날짜형식')
     }
+    result.push(...hrPayrollData.errors(p))
     if (p.근태적용여부==='미적용' && p.출퇴근적용여부==='적용') add(2,'출퇴근적용여부','근태 적용 여부를 확인하세요.')
     if (p.근태적용여부==='미적용') return result
     if (p.기타근무시간==='기타근무' && !timeCodes[p.근무시간코드]) add(2,'근무시간코드','근무시간코드를 선택하세요.')
@@ -169,6 +175,7 @@ const hrRegistrationData = (() => {
     if (!identity || identity.사원코드!==p.사원코드 || identity.사원시퀀스!==p.사원시퀀스)
       throw Error('사원코드와 사원시퀀스를 확인하세요.')
     p.사원명=p.사원명.trim()
+    hrPayrollData.checkHistory(old,p,state)
     const error=errors(p)[0]
     if (error) throw Error(error.msg)
     for (const row of p.계약) {
@@ -184,5 +191,5 @@ const hrRegistrationData = (() => {
     return true
   }
   return {admin,isAdmin,read,write,personalRequest,save,project,blank,options,codeNumber,codes,timeCodes,tabs,
-    periodError,contractLimit,replacements,latest,errors,validDate}
+    periodError,contractLimit,replacements,latest,errors,validDate,tabOrder}
 })()

@@ -1,0 +1,44 @@
+/* 인사정보등록 > 급여정보 */
+.hp-group>summary{color:#1d65a2}
+.hp-panel .hp-wide{grid-column:1/-1;grid-template-columns:minmax(96px,14.5%) minmax(0,1fr)}
+.hp-panel .hr-reg-cell>strong{word-break:keep-all;text-align:right;overflow-wrap:anywhere}
+.hp-panel .hr-reg-cell>div{min-width:0}
+.hp-panel .hr-reg-cell small,.hp-tools{font-size:12px;color:#536b81}
+.hp-panel .hr-reg-cell input[type=number]{flex:1 1 80px;text-align:right;font-variant-numeric:tabular-nums}
+.hp-panel .hp-wide :is(input,select,output){max-width:180px}
+.hp-panel .hr-reg-cell output{font-size:14px;font-weight:600;color:#185b96}
+.hp-panel .hr-reg-cell input[type=date]{flex-basis:105px}
+.hp-panel .hr-reg-cell select[name$="대상"]:not([name="감면대상"]){flex:0 1 68px}
+.hp-panel .hr-reg-cell select[name="학자금의무상환"]{flex:0 1 63px}
+.hp-panel .hr-reg-cell input[name^="적용율"]{flex-basis:60px}
+.hp-panel .hr-reg-cell:has([name="외국인단일세율"]:disabled) label,
+.hp-panel .hr-reg-cell:has([name="외국법인소속 파견자여부"]:disabled) label{color:#8493a1;cursor:default}
+.hp-tools{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:9px;background:#f4f8fc;border:1px solid #dbe4ee}
+.hp-tools b{margin-right:auto}
+.hp-tools button[data-pay="new"]{color:#1166ad;border-color:#bcd7ee}
+.hp-record>summary{font-size:13px;padding:10px 4px}
+.hp-contract,.hp-calc:not([hidden]){display:grid;gap:12px;min-width:0}
+.hp-period{display:grid;grid-template-columns:1fr 1fr .65fr;gap:10px}
+.hp-period label{flex-direction:column;align-items:stretch;gap:4px}
+.hp-total{font-weight:600;text-align:right;font-size:16px;color:#1d65a2;background:#f2f7fc;padding:10px 14px}
+.hp-people{max-height:42vh;overflow:auto;margin-top:7px;border-block:1px solid #dbe4ee}
+.hp-people label{padding:9px 4px;font-size:12px;color:#536b81}
+.hp-people label+label{border-top:1px solid #e6ecf3}
+.hp-people span{min-width:136px;color:#183956}
+.hr-reg-dialog [data-results] input[type=checkbox]{flex:none;min-height:0}
+dialog:has(.hp-contract){width:min(795px,95vw)}
+.hp-contract table,.hp-record table{width:100%;min-width:520px;border-collapse:collapse;table-layout:fixed;font-size:12px;font-variant-numeric:tabular-nums}
+.hp-contract td,.hp-record td,.hp-record th,.hp-contract th{padding:7px 8px;text-align:right;white-space:normal;overflow-wrap:anywhere;border:1px solid #dbe4ee}
+.hp-contract th:first-child,.hp-record th:first-child{text-align:left}
+.hp-contract td input{width:100%;text-align:right;min-height:30px}
+.hp-contract th:nth-child(2){width:24%}
+.hp-record thead,.hp-contract thead{background:#f4f7fa}
+.hp-contract tfoot,.hp-record tfoot{font-weight:600;color:#155a96;background:#eef6fd}
+@container (max-width:690px){
+  .hp-panel .hp-wide{grid-template-columns:minmax(94px,27%) minmax(0,1fr)}
+  .hp-tools b{flex-basis:100%}
+}
+@media(max-width:550px){
+  .hp-period{grid-template-columns:minmax(0,1fr)}
+  .hp-people label{align-items:flex-start;flex-wrap:wrap}
+}

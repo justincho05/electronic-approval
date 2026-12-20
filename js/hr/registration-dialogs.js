@@ -21,18 +21,20 @@ const hrRegistrationDialogs = (() => {
   }
   function lookup(state,k,p,apply) {
     const time=k==='근무시간코드'
+    const steps=k==='호봉'?hrPayrollData.steps(state,p):null
     const rows=time?Object.entries(data.timeCodes):
       data.options(state,k).map((v,i)=>[data.codeNumber(k,i),v])
-    const form=dialog(k+' 코드도움',`<label>검색어 <input type="search" autofocus></label>
+    const form=dialog(k+' 코드도움',`${steps?'<p>'+E(p.직급)+' · 체험용 호봉합계 금액</p>':''}
+      <label>검색어 <input type="search" autofocus></label>
       <div class="hr-reg-choices"></div>`)
     const input=form.querySelector('input'), list=form.querySelector('.hr-reg-choices')
     input.oninput=()=>{
       const term=input.value.trim().toLowerCase()
       list.innerHTML=rows.map(([code,name],i)=>{
         if (!(code+' '+name).toLowerCase().includes(term)) return ''
-        const hours=time?' · 오늘 '+workday.hours(code,today()).join(' ~ '):''
+        const hint=time?' · 오늘 '+workday.hours(code,today()).join(' ~ '):steps?.[i]?' · '+money(steps[i].amount)+'원':''
         return `<button type="button" data-i="${i}" aria-pressed="${p[k]===(time?code:name)}">
-          <b>${E(code)}</b> ${E(name)}${E(hours)}</button>`
+          <b>${E(code)}</b> ${E(name)}${E(hint)}</button>`
       }).join('') || hrViews.empty()
     }
     list.onclick=e=>{
@@ -119,7 +121,8 @@ const hrRegistrationDialogs = (() => {
   function display(v) {
     if (v && typeof v==='object' && !Array.isArray(v)) return display([v])
     if (!Array.isArray(v)) return E(v || '—')
-    return v.map(r=>Object.entries(r).filter(([k,x])=>x && !k.startsWith('_')).map(([k,x])=>E(k)+' '+E(x)).join(' · ')).join('<br>') || '—'
+    return v.map(r=>Object.entries(r).filter(([k,x])=>x && !k.startsWith('_')).map(([k,x])=>
+      E(k)+' '+(Array.isArray(x)?display(x):E(x))).join(' · ')).join('<br>') || '—'
   }
   function history(state,p) {
     const logs=state.logs.filter(log=>log.code===p.사원코드)
