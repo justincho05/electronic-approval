@@ -24,6 +24,7 @@ const hrRegistration = (() => {
       <span>가상 정보만 입력하세요. 이 브라우저에 저장됩니다.</span>
       <button type="button" data-new>입사처리</button><button type="button" data-codes>기초코드설정</button>
       <details><summary>기능모음 ▾</summary><div>
+        ${hrPayrollData.actions.map((label,i)=>`<button type="button" data-pay-tool="${i}">${label}</button>`).join('')}
         <button type="button" data-sort>사원목록정렬설정</button>
         <button type="button" data-validate>오류검증</button></div></details></div>
       <form class="hr-filters" autocomplete="off"></form>
@@ -52,8 +53,8 @@ const hrRegistration = (() => {
         <div class="hr-reg-buttons"><span role="status"></span>
           <button type="button" data-history ${original?'':'disabled'}>변경이력</button>
           <button type="button" data-undo>취소</button><button type="button" class="primary" data-save>저장</button>
-        </div></div><div class="hr-tabs">${data.tabs.map((k,i)=>
-          `<button type="button" data-tab="${i}" aria-pressed="${i===tab}">${k}</button>`).join('')}</div>
+        </div></div><div class="hr-tabs">${data.tabOrder.map(i=>
+          `<button type="button" data-tab="${i}" aria-pressed="${i===tab}">${data.tabs[i]}</button>`).join('')}</div>
         <div class="hr-reg-edit"></div>`
       refreshFields()
     }
@@ -66,12 +67,16 @@ const hrRegistration = (() => {
       const box=find('.hr-reg-edit')
       if (!box) return
       const closed=Array.from(box.querySelectorAll('details'),el=>!el.open)
-      box.innerHTML=fields.draw(draft,snapshot.state,tab)
+      box.innerHTML=tab===hrPayrollData.tab?hrPayroll.draw(draft,snapshot.state):fields.draw(draft,snapshot.state,tab)
       box.querySelectorAll('details').forEach((el,i)=>{if(closed[i]) el.open=false})
       updateDirty()
     }
+    function assign(k,v) {
+      if (tab===hrPayrollData.tab) hrPayrollData.assign(draft,k,v)
+      else fields.assign(draft,k,v)
+    }
     function change(k,v) {
-      fields.assign(draft,k,v)
+      assign(k,v)
       refreshFields()
     }
     function save() {
@@ -94,13 +99,19 @@ const hrRegistration = (() => {
     result.oninput=e=>{
       const el=e.target
       if (!el.name || el.readOnly || el.disabled) return
-      fields.assign(draft,el.name,el.value)
+      assign(el.name,el.value)
+      if (el.name.startsWith('적용율(')) {
+        for (const k of ['국민연금','고용보험']) {
+          const fee=find(`.hp-panel [name="${k}"]`)
+          if (fee?.readOnly) fee.value=draft[k] || ''
+        }
+      }
       updateDirty()
     }
     result.onchange=e=>{
       const el=e.target
       if (!el.name || el.readOnly || el.disabled) return
-      fields.assign(draft,el.name,el.value)
+      assign(el.name,el.value)
       if (el.matches('select,[type=radio]')) {
         refreshFields()
         const target=find(`.hr-reg-edit select[name="${el.name}"],.hr-reg-edit [name="${el.name}"]:checked`)
@@ -119,6 +130,9 @@ const hrRegistration = (() => {
       if ('tab' in d) {tab=+d.tab;draw();find('[data-tab][aria-pressed=true]').focus({preventScroll:true})}
       if ('save' in d) save()
       if ('history' in d) dialogs.history(snapshot.state,original)
+      if (d.pay==='family') batch(1,original?[original]:[])
+      else if (hrPayrollData.plans.includes(d.pay)) hrPayrollDialogs.plan(draft,d.pay,refreshFields)
+      else if (d.pay) hrPayrollDialogs.wages(snapshot.state,draft,d.pay,refreshFields)
       if ('undo' in d && leave()) {select(original || list.first());list.draw()}
       if (d.code) dialogs.lookup(snapshot.state,d.code,draft,v=>change(d.code,v))
       if (d.period) dialogs.periods(d.period,snapshot.state.rows,draft,rows=>change(d.period,rows))
@@ -136,6 +150,20 @@ const hrRegistration = (() => {
       find('[name="사원명"]').focus()
     }
     find('[data-codes]').onclick=()=>dialogs.codes(snapshot,refreshFields)
+    function batch(index,people) {
+      menu.open=false
+      if (dirty) return toast('편집 중인 인사정보를 먼저 저장하거나 취소하세요.')
+      if (!people.length) return toast('대상 사원을 조회하세요.')
+      hrPayrollDialogs.batch(snapshot,people,hrPayrollData.actions[index],count=>{
+        const row=snapshot.state.rows.find(p=>p.사원코드===current())
+        tab=hrPayrollData.tab
+        select(row)
+        list.saved(row)
+        toast(count+'명의 급여정보를 반영했습니다.')
+      })
+    }
+    for (const btn of menu.querySelectorAll('[data-pay-tool]'))
+      btn.onclick=()=>batch(+btn.dataset.payTool,list.targets())
     find('[data-sort]').onclick=()=>{menu.open=false;list.customSort()}
     find('[data-validate]').onclick=()=>{
       menu.open=false

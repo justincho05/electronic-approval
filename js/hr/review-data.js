@@ -170,6 +170,9 @@ const hrReviewData=(()=>{
         if (row===c?.info && c.imports) delete c.imports[k]
         changes.push({field:k,before:before[k],after:after[k]})
       }
+      // 급여 항목을 신청 데이터에 노출하지 않고 내국인 전환 승인 시에만 정리한다.
+      if (g===personal && changed(item).includes('내외국인여부') && p.내외국인여부==='내국인')
+        hrPayrollData.domestic(p,changes)
       validate(g,g===personal?p:c.info)
     }
     if (c) {

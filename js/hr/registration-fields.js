@@ -51,8 +51,8 @@ const hrRegistrationFields = (() => {
       p.기타근무시간==='기타근무'?data.timeCodes[p.근무시간코드] || '':p.근무조?.startsWith('교대')?'교대근무':'표준근무'
     return p[k] || ''
   }
-  function selectOptions(values,current) {
-    return '<option value="">선택</option>'+values.map(v=>`<option ${current===v?'selected':''}>${E(v)}</option>`).join('')
+  function selectOptions(values,current,optional=true) {
+    return (optional?'<option value="">선택</option>':'')+values.map(v=>`<option ${current===v?'selected':''}>${E(v)}</option>`).join('')
   }
   function control(p,state,[k,kind='text',disabled=false]) {
     const v=value(p,k), off=disabled?'disabled':''
@@ -103,7 +103,7 @@ const hrRegistrationFields = (() => {
   function assign(p,k,v) {
     p[k]=v
     if (k==='내외국인여부') {
-      if (v==='내국인') {p.외국인등록번호='';p.외국인체류자격=''}
+      if (v==='내국인') {p.외국인등록번호='';p.외국인체류자격='';hrPayrollData.domestic(p)}
       else p.주민등록번호=''
     }
     if (k==='결혼여부' && v==='미혼') p.결혼일=''
