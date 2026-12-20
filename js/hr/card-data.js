@@ -14,9 +14,6 @@ const hrCardData=(()=>{
   const names=g=>g==='상벌관리'?['포상','징계']:[g]
   const tables=additional.flatMap(names)
   const columns=Object.fromEntries(Object.entries(hrRecords.columns).map(([g,c])=>[g,c.split(' ')]))
-  columns.경력.splice(4,0,'경력인정률','경력인정기간')
-  columns.인사고과.splice(5,0,'점수')
-  columns.출장.splice(8,0,'회사부담','본인부담')
   const codes={
     학교명:['HY.학교','예시대학교','가상고등학교'],자격종류명:['H9.자격면허','예시 자격'],외국어시험:['H0.어학시험','예시 어학시험'],
     고과명:['H3.고과','정기평가','수시평가'],포상명:['H8.포상','우수사원'],징계명:['H8.징계','경고'],
@@ -74,6 +71,7 @@ const hrCardData=(()=>{
   }
 
   // 외부 시스템을 사용하지 않는 예시. 업로드 행의 출처는 편집 화면에서 바꿀 수 없다.
+  const initialInfo=()=>({채용구분:'일반',입사구분:'신규',복무기간포함:'안함'})
   function get(state,p) {
     const stored=state.cards?.byCode?.[p.사원코드]
     if (stored) return structuredClone(stored)
@@ -82,7 +80,7 @@ const hrCardData=(()=>{
       직장명:'가상기업 (엑셀 예시)',입사일:'2020-01-01',퇴사일:'2021-12-31',근속기간포함:'포함',
       근무년한:'2년 0일',경력인정률:'50',경력인정기간:'2년 0일',_source:'excel'
     })
-    return {info:{채용구분:'일반',입사구분:'신규',복무기간포함:'안함'},rows}
+    return {info:initialInfo(),rows}
   }
   function summary(p) {
     return {...p,생년월일:[p.생년월일,p.생년월일 && p.양음력].filter(Boolean).join(' · '),
@@ -101,17 +99,16 @@ const hrCardData=(()=>{
     return service+card.rows.경력.reduce((n,r)=>n+(r.근속기간포함==='포함'?(career(r)?.인정일수 || 0):0),0)
   }
   // 조회 화면에는 현재 사용자의 허용된 표시 항목만 전달한다.
-  function own(person) {
+  function own(person,state) {
     if (person.id!==me || person.code!==hrRecords.employee(me).code) return
-    try {return reg.read().state.cards?.byCode?.[person.code]} catch {return}
+    try {return (state || reg.read().state).cards?.byCode?.[person.code]} catch {return}
   }
-  function project(person) {
-    const card=own(person)
-    if (!card) return person
+  function project(person,state) {
+    const source=own(person,state)?.info || initialInfo()
     const info={...person.info}
     for (const k of ['채용구분','입사구분','병역구분','취미','특기','보훈구분','보훈관계','복무기간포함','세대주여부','장애인구분','종교'])
-      info[k]=card.info[k]
-    info.병역기간=[card.info.복무시작일,card.info.복무종료일].filter(Boolean).join(' ~ ')
+      info[k]=source[k]
+    info.병역기간=[source.복무시작일,source.복무종료일].filter(Boolean).join(' ~ ')
     return {...person,info}
   }
   function history(person) {

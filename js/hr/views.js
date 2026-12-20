@@ -46,7 +46,7 @@ const hrViews = (() => {
       `<button type="button" data-tab="${name}" aria-pressed="${active===name}">${name}</button>`).join('')}</div>`
   }
   const groups = name => name==='상벌관리' ? ['포상','징계'] : [name]
-  function cards(names,records,preview) {
+  function cards(names,records,personal=false) {
     if (!names.length) return `<div class="hr-basic">${empty()}</div>`
     return `<div class="hr-cards">${names.map(name=>{
       const rows = groups(name).flatMap(n=>records[n] || [])
@@ -54,7 +54,7 @@ const hrViews = (() => {
         <button type="button" data-section="${name}" aria-label="${name} 상세보기">
           <b>${name}</b><span>${rows.length}건</span>${ic('folder',16)}
         </button>
-        ${rows.length ? rows.map(r=>preview(name,r)).join('') : empty()}
+        ${rows.length ? rows.map(r=>preview(name,r,personal)).join('') : empty()}
       </div>`
     }).join('')}</div>`
   }
@@ -63,7 +63,7 @@ const hrViews = (() => {
     if (p.sections.includes('책정임금')) names.push('책정임금')
     const info={...p.info,생년월일:p.profile.생년월일,핸드폰번호:p.profile.휴대전화,전화번호:p.profile['전화번호(집)'],
       주소:p.profile.개인주소,상세주소:''}
-    return (p.sections.includes('인적사항')?summary({...p,info}):'')+cards(names,p.records,preview)
+    return (p.sections.includes('인적사항')?summary({...p,info}):'')+cards(names,p.records,true)
   }
   const previews={
     학력:['학교명','입학일','졸업일','구분','전공'],경력:['직장명','입사일','퇴사일','근무년한','담당업무'],
@@ -73,16 +73,25 @@ const hrViews = (() => {
     교육관리:['교육명','교육기관','시작일','이수여부'],출장:['출장국가','출장지','시작일','종료일'],
     책정임금:['지급항목','적용시작연월','적용종료연월','연봉']
   }
-  function preview(name,r) {
-    const [key,...fields]=name==='상벌관리' && r.징계명?['징계명','징계일','시행처']:previews[name]
-    return `<p>${E(r[key] || name)}${fields.filter(k=>r[k]!=null && r[k]!=='').map(k=>
-      `<small>${k} · ${E(r[k])}${k==='연봉'?'원':''}</small>`).join('')}</p>`
+  function recordValue(k,value,personal) {
+    if (!personal || value==null || value==='') return value ?? '—'
+    if (k==='경력인정률') return value+'%'
+    if ((k==='회사부담' || k==='본인부담') && Number.isFinite(+value)) return money(value)+'원'
+    return value
   }
-  function table(name, rows=[], columns=hrRecords.columns) {
+  function preview(name,r,personal) {
+    const [key,...fields]=name==='상벌관리' && r.징계명?['징계명','징계일','시행처']:previews[name]
+    if (personal && name==='경력') fields.push('경력인정률','경력인정기간')
+    if (personal && name==='출장') fields.push('회사부담','본인부담')
+    return `<p>${E(r[key] || name)}${fields.filter(k=>r[k]!=null && r[k]!=='').map(k=>
+      `<small>${k} · ${E(recordValue(k,r[k],personal))}${k==='연봉'?'원':''}</small>`).join('')}</p>`
+  }
+  function table(name,rows=[],personal) {
+    const columns=personal && name!=='책정임금'?hrRecords.columns:hrDirectoryData.columns
     const titles = columns[name].split(' ')
     return `<h2>${ic('file',18)} ${name}</h2><div class="hr-scroll">
       <table aria-label="${name}"><thead><tr>${titles.map(c=>`<th scope="col">${c}</th>`).join('')}</tr></thead>
-      <tbody>${rows.map(r=>`<tr>${titles.map(c=>`<td>${E(r[c] ?? '—')}</td>`).join('')}</tr>`).join('')}</tbody></table>
+      <tbody>${rows.map(r=>`<tr>${titles.map(c=>`<td>${E(recordValue(c,r[c],personal))}</td>`).join('')}</tr>`).join('')}</tbody></table>
     </div>${rows.length?'':empty()}`
   }
   function detail(p, personal, section='인적사항') {
@@ -101,14 +110,14 @@ const hrViews = (() => {
       ? `<h2>${ic('user',18)} 인적사항</h2>${fields(personal?privateRows:employeeRows,p.info)}`+
         (added.length?'<h2>승인된 추가 정보</h2>'+fields(Array.from({length:Math.ceil(added.length/2)},(_,i)=>added.slice(i*2,i*2+2)),extra):'')
       : (section==='책정임금' && p.wageRange?`<p class="hr-label">조회범위 · ${E(p.wageRange)}</p>`:'')+
-        groups(section).map(n=>table(n,records[n],personal && n!=='책정임금'?hrRecords.columns:hrDirectoryData.columns)).join('')
+        groups(section).map(n=>table(n,records[n],personal)).join('')
     return `<div class="hr-sections">${buttons}</div>${content}`
   }
   function employee(p, tab, section) {
     const names=(p.sections || []).filter(g=>g!=='인적사항')
     const top=p.info?summary(p):`<h2>${E(p.name)} · ${E(p.team)}</h2>`
     return top+tabs(['기본정보','상세정보'],tab)+
-      (tab==='기본정보' ? cards(names,p.records,preview) : detail(p,false,section))
+      (tab==='기본정보' ? cards(names,p.records) : detail(p,false,section))
   }
   function personal(p, tab, section, draft) {
     if (p.id!==me || p.code!==hrRecords.employee(me).code) return empty()

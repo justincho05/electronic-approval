@@ -49,7 +49,7 @@ const hrPersonalData=(()=>{
     return p
   }
   function project(state,code) {
-    const p=subject(state,code), own=hrRecords.visible()[0], settings=directory.settings(state)
+    const p=subject(state,code), own=hrRecords.visible(state)[0], settings=directory.settings(state)
     const sections=settings.personalItems.filter(g=>hrCardData.enabled(state,g))
     const values=profile(state,p)
     const info=sections.includes('인적사항')?{...own.info,직무:p.직무,소속:[company,p.사업장,p.부서].join(' · '),
