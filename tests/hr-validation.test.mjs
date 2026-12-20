@@ -146,3 +146,81 @@ test('자동검증은 사용 설정 이후 매일·매주·매월 최근 예약�
   assert.equal(run('v.run(v.read())'),undefined)
   assert.equal(run('dbv().rounds.length'),1)
 })
+
+test('등록 오류검증은 편집본을 우선해 목록 밖까지 비교하며 번호 원문을 내보내지 않는다',()=>{
+  const run=setup()
+  run(`const other=state().rows[1], shared='중복검증용 · 내국인'
+    other.주민등록번호=shared;other.사업장='지사'
+    const draft={...first(),주민등록번호:shared,입사일:'잘못된 날짜',직급:''}
+    const issues=(...kinds)=>v.registrationIssues([draft],state().rows,kinds).map(e=>e.kind).join()`)
+  assert.equal(run("issues('등록번호 중복','등록번호 형식오류')"),'등록번호 중복')
+  assert.equal(run("issues('필수입력사항')"),'필수입력사항')
+  assert.equal(run("issues('날짜형식')"),'날짜형식')
+  assert.equal(run("draft.주민등록번호='';issues('등록번호 미입력','등록번호 중복','등록번호 형식오류')"),'등록번호 미입력')
+  run("draft.주민등록번호='원문은비공개';draft.내외국인여부='외국인';draft.외국인등록번호=shared")
+  assert.equal(run("issues('등록번호 중복','등록번호 형식오류')"),'등록번호 형식오류')
+  assert.doesNotMatch(run('JSON.stringify(v.registrationIssues([draft],state().rows))'),/원문은비공개|중복검증용/)
+  run("first().주민등록번호=shared;const id=start({sites:['본사']})")
+  assert.equal(run("result('hr','duplicate').pending.join()"),'DEMO001')
+  run("first().주민등록번호='예시 DEMO001';v.recheck(snap,id,'hr')")
+  assert.equal(run("result('hr','duplicate').pending.length"),0)
+})
+
+test('급여 오류를 검증 항목마다 한 건으로 집계하고 제외, 예약, 재검증과 급여 탭에 연결한다',()=>{
+  const run=setup()
+  run(`const bad={부양가족수:'1000',외국인단일세율:'여','외국법인소속 파견자여부':'여',학자금의무상환:'여',
+      건강보험번호:'형식오류',두루누리사회보험:'신청','적용율(국민)':'101','적용율(고용)':'-1',감면유형:'기타'}
+    for (const k of hrPayrollData.plans) bad[k]='-1'
+    Object.assign(first(),bad)
+    const fields=hrPayrollData.errorFields
+    const reported=()=>fields.every(k=>v.byId('reg'+k).tab===hrPayrollData.tab &&
+      result('hr','reg'+k).pending.join()==='DEMO001')
+    const id=start()`)
+  assert.equal(run('reported()'),true)
+  assert.equal(run("v.registrationIssues([first()],state().rows,['날짜형식']).filter(e=>e.tab===3).length"),2)
+  assert.equal(run("v.exclude(snap,['hr/reg부양가족수']);start();result('hr','reg부양가족수')"),undefined)
+  run(`v.exclude(snap,[]);Object.assign(dbv().settings,{enabled:true,since:'2000-01-01'});v.run(snap)`)
+  assert.equal(run('reported()'),true)
+  run("for (const key in bad) delete first()[key];v.recheck(snap,v.label(latest()),'hr')")
+  assert.equal(run("fields.every(k=>!result('hr','reg'+k).pending.length)"),true)
+})
+
+test('구 계약종료일은 조회만으로 바꾸지 않고 자동수정으로 한 번만 이관하며 직접 지운 이력을 복구하지 않는다',()=>{
+  const run=setup()
+  run(`const fields=hrRegistrationFields
+    delete first().계약
+    first().계약종료일='2024-12-31'
+    first().입사일=first().그룹입사일='2024-01-01'
+    reg.write(snap,state())
+    const old=reg.read().raw
+    Object.assign(snap,v.read())`)
+  assert.equal(run("fields.value(first(),'계약종료일')"),'2024-12-31')
+  assert.match(run('fields.draw(first(),state(),1)'),/2024-01-01 ~ 2024-12-31 \(이력 생성 전\)/)
+  assert.equal(run('reg.read().raw===old && !first().계약.length'),true)
+  run('start()')
+  assert.equal(run("result('hr','legacyContract').pending.join()"),'DEMO001')
+  run("Object.assign(dbv().settings,{enabled:true,auto:true,since:'2000-01-01'});v.run(snap);start({auto:true})")
+  assert.equal(run('JSON.stringify(first().계약)'),JSON.stringify([{시작일:'2024-01-01',종료일:'2024-12-31',고용목적:'일반'}]))
+  assert.equal(run("state().logs.filter(l=>l.code==='DEMO001' && l.changes[0].field==='계약').length"),1)
+  run("const draft=structuredClone(first());fields.assign(draft,'계약',[]);reg.save(snap,draft);start({auto:true})")
+  assert.equal(run("first().계약.length===0 && fields.value(first(),'계약종료일')===''"),true)
+})
+
+test('기존 다중 계약과 잘못된 날짜는 자동 이관하지 않고 기간 오류만 표시한다',()=>{
+  const run=setup()
+  run(`first().입사일=first().그룹입사일='2020-01-01'
+    first().계약종료일='2019-02-30'
+    const next=state().rows[1]
+    next.계약종료일='2020-01-01'
+    next.계약=[{시작일:'2024-01-01',종료일:'2024-12-31'},{시작일:'2025-01-01',종료일:'2025-12-31'}]
+    const before=JSON.stringify(next.계약);start({auto:true})`)
+  assert.equal(run("result('hr','reg계약').pending.includes('DEMO001')"),true)
+  assert.equal(run("first().계약.length===0 && first().계약종료일==='2019-02-30'"),true)
+  assert.equal(run("JSON.stringify(state().rows[1].계약)===before"),true)
+  assert.equal(run("hrRegistrationFields.value(state().rows[1],'계약종료일')"),'2025-12-31')
+  run(`const draft=structuredClone(first()),candidate=reg.legacyContract(draft)
+    candidate.종료일='2022-01-01'
+    hrRegistrationFields.assign(draft,'계약',[candidate])
+    reg.save(snap,draft)`)
+  assert.equal(run("first().계약종료일"),'2022-01-01')
+})

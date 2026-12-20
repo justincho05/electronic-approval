@@ -1,6 +1,6 @@
 const hrUpload=(()=>{
   const data=hrUploadData,reg=hrRegistrationData,dialog=hrRegistrationDialogs.dialog
-  const title=kind=>kind===1?'재직정보엑셀업로드':'인사기록카드엑셀업로드'
+  const title=kind=>kind===3?'인사정보엑셀업로드':kind===1?'재직정보엑셀업로드':'인사기록카드엑셀업로드'
   const button=(action,label,cls='')=>`<button type="button" data-act="${action}" class="${cls}">${label}</button>`
   const box=(attr,label,on)=>`<input type="checkbox" ${attr} aria-label="${E(label)}" ${on?'checked':''}>`
   const count=(rows,status)=>status==='전체'?rows.length:rows.filter(r=>r.status===status).length
@@ -11,7 +11,7 @@ const hrUpload=(()=>{
     if (!hrRegistration.access(root,title(kind),()=>hrInfo.upload(kind))) return
     let snap
     try {snap=reg.read()} catch(err) {root.textContent=err.message;return}
-    const job=kind===1,allGroups=job?data.employment:data.records
+    const info=kind===3,job=kind===1 || info,allGroups=info?data.basics:job?data.employment:data.records
     const statuses=job?['전체','미검증','오류','정상']:['전체','정상','오류','미검증']
     const label=s=>job && s==='미검증'?'대기':s
     const fields=job?['사업장','부서','사원']:['인사기록항목']
@@ -41,6 +41,7 @@ const hrUpload=(()=>{
       const list=k==='인사기록항목'?available():reg.options(snap.state,k)
       return list.map((v,i)=>[k==='인사기록항목'?String(i+1).padStart(2,'0'):reg.codeNumber(k,i),v])
     }
+    const infoNote='체험판 전용 양식입니다. 등록된 가상 사원별로 한 행만 입력하세요. 빈칸은 기존 값을 유지하며, 직급·직책·직무·직종·근무지·근무조는 기초코드의 명칭으로 입력하세요.'
     function toolbar() {
       const actions=job?button('detail','오류내용상세')+button('remove','일괄삭제')+
         button('apply','일괄사원반영')+button('check','일괄오류검증','primary'):
@@ -100,6 +101,7 @@ const hrUpload=(()=>{
     }
     function notes() {
       const tips={
+        인사정보:infoNote,
         계약정보:'고용목적코드 002~004는 대체대상자코드가 필요합니다. 계약 시작일은 '+reg.contractLimit()+'까지 가능합니다.',
         휴직정보:'입사 이후의 휴직 시작일과 종료일, 휴직사유를 입력하세요. 기존 휴직 기간과 겹치면 반영되지 않습니다.',
         퇴직연금:'가입일과 연금구분(DB, DC, IRP)을 입력하세요. 같은 가입일은 중복 반영할 수 없습니다.',
@@ -135,6 +137,7 @@ const hrUpload=(()=>{
     function template() {
       const chosen=job?[active]:checkedGroups()
       const form=dialog('양식만들기',`<p>선택한 항목마다 시트를 만듭니다. 이 체험판에서 만든 .xlsx 양식에 가상 자료만 입력하세요.</p>
+        ${info?`<p>${infoNote}</p>`:''}
         <label><input type="checkbox" data-all> 전체 선택</label>
         <div class="hc-checks">${available().map(g=>`<label>${box(`value="${g}" name="group"`,g,chosen.length?chosen.includes(g):active===g)} ${names(g)}</label>`).join('')}</div>
         <p>시트 이름, 제목 행과 열 순서를 유지하세요. 가상 사원코드(예시 DEMO001)를 사용하고 날짜는 YYYY-MM-DD 형식으로 입력하세요.</p>
@@ -214,8 +217,11 @@ const hrUpload=(()=>{
         return toast(job?'정상 행을 선택하거나 일괄오류검증을 실행하세요.':'체크한 내역의 모든 자료가 정상이어야 합니다.')
       }
       const list=job?[active]:checkedGroups()
+      const preview=info?`<table><thead><tr><th>사원</th><th>항목</th><th>변경 전</th><th>변경 후</th></tr></thead>
+        <tbody>${rows.flatMap(r=>r.changes.map(c=>`<tr><td>${E(r.values.사원명)} (${E(r.values.사원코드)})</td><td>${E(c.field)}</td>
+          <td>${E(c.before || '—')}</td><td>${E(c.after)}</td></tr>`)).join('')}</tbody></table>`:''
       dialog(job?'일괄사원반영':'변환하기',`<p>${list.map(names).join(', ')} · 정상 ${rows.length}건을
-        ${job?'인사정보등록의 재직정보':'인사기록카드'}에 반영하고 대기 목록에서 제외합니다.</p>`,()=>{
+        ${info?'인사정보등록':job?'인사정보등록의 재직정보':'인사기록카드'}에 반영하고 대기 목록에서 제외합니다.</p>${preview}`,()=>{
         const errors=data.check(snap,idsOf(rows),true)
         if (errors.length) return queueMicrotask(()=>showErrors(errors))
         resetView()

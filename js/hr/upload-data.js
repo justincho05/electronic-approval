@@ -1,12 +1,14 @@
 // 대기 자료와 반영 이력은 기존 인사 전용 저장 키에서 한 번에 갱신한다.
 const hrUploadData=(()=>{
   const reg=hrRegistrationData,card=hrCardData
+  const basics=['인사정보']
   const jobs={계약정보:'계약',휴직정보:'휴직',퇴직연금:'퇴직연금'}
   const employment=Object.keys(jobs)
   const records=['가족','학력','경력','자격면허','인사고과','출장','상벌관리','동호회','여권/비자','외국어',
     '저축','대출','보증보험','인보증','인사발령','추천','채용·거주','신체','보훈·병역']
   const purposes=['일반기간제',...reg.replacements,'프로젝트','단시간근로']
   const special={
+    인사정보:'직급 직책 직무 직종 근무지 근무조',
     계약정보:'계약시작일 계약종료일 고용목적코드 고용목적 대체대상자코드 대체대상자 대체사유코드 대체사유 종료사유코드 종료사유 전환일 비고',
     휴직정보:'휴직시작일 휴직종료일 휴직사유 비고',퇴직연금:'가입일 연금구분 비고',
     상벌관리:'구분 상벌명 상벌일 상벌내역 시행처 금액 징계시작일 징계종료일 비고',
@@ -20,6 +22,7 @@ const hrUploadData=(()=>{
   const masked=k=>/등록번호|계좌번호|여권.비자번호|보험번호|자격증번호/.test(k)
   const choices=(state,g,k)=>{
     if (k==='사원코드' || k==='대체대상자코드') return state.rows.map(p=>p.사원코드)
+    if (basics.includes(g)) return k==='사원명'?undefined:reg.options(state,k)
     if (k==='고용목적코드') return purposes.map((_,i)=>'00'+(i+1))
     if (k==='고용목적') return purposes
     if (k==='연금구분') return ['DB','DC','IRP']
@@ -60,7 +63,7 @@ const hrUploadData=(()=>{
     if (!rows.length || rows.length+queue(state).length>1000) throw Error('대기 목록은 1~1,000행까지 가능합니다.')
     let id=state.uploadSequence || 0
     const batch=rows.map(({group,values})=>{
-      if (![...employment,...records].includes(group) || !card.enabled(state,group)) throw Error('사용 항목을 확인하세요.')
+      if (![...employment,...basics,...records].includes(group) || !card.enabled(state,group)) throw Error('사용 항목을 확인하세요.')
       return {id:++id,group,at:today(),values:normalize(state,group,values,date1904),status:'미검증',error:''}
     })
     reg.write(snapshot,{...state,uploadSequence:id,uploads:[...queue(state),...batch]})
@@ -73,7 +76,7 @@ const hrUploadData=(()=>{
       const v={...r.values,[key]:value}
       const partner={사원코드:'사원명',대체대상자코드:'대체대상자',고용목적코드:'고용목적',고용목적:'고용목적코드'}
       if (partner[key]) v[partner[key]]=''
-      return {...r,values:normalize(state,r.group,v),status:'미검증',error:''}
+      return {...r,changes:undefined,values:normalize(state,r.group,v),status:'미검증',error:''}
     })
     reg.write(snapshot,{...state,uploads})
   }
@@ -146,16 +149,43 @@ const hrUploadData=(()=>{
   function log(state,code,action,field,before,after) {
     state.logs.unshift({at:now(),actor:users[me],code,action,changes:[{field,before,after}]})
   }
-  function applyRow(state,{group:g,values:v,at,id},orders,seen) {
+  // 등록된 가상 사원의 코드 항목만 갱신한다. 파일의 빈칸은 지시가 없는 것으로 본다.
+  function basicChanges(state,p,v) {
+    const changes=[]
+    for (const field of special.인사정보.split(' ')) {
+      const after=v[field],before=p[field] ?? ''
+      if (!after) continue
+      requireValue(reg.options(state,field).includes(after),field+' 기초코드 명칭을 확인하세요.')
+      if (before!==after) changes.push({field,before,after})
+    }
+    requireValue(changes.length,'변경할 항목이 없습니다.')
+    const next={...p}
+    for (const {field,after} of changes) next[field]=after
+    const error=reg.errors(next)[0]
+    requireValue(!error,error?.msg)
+    return changes
+  }
+  function applyRow(state,{group:g,values:v,at,id,changes:preview},orders,seen,commit) {
     const code=v.사원코드,p=people(state,code)
     requireValue(p,'등록된 사원코드를 입력하세요.')
     requireValue(p.사원명===v.사원명,'사원코드와 사원명이 일치하지 않습니다.')
     requireValue(card.enabled(state,g),'기초코드설정에서 해당 항목을 사용으로 바꾸세요.')
+    if (basics.includes(g)) {
+      requireValue(!queue(state).some(r=>r.group===g && r.id!==id && r.values.사원코드===code),
+        '대기 목록에 같은 사원코드가 있습니다. 사원별로 한 행만 남기세요.')
+      const changes=basicChanges(state,p,v)
+      requireValue(!commit || JSON.stringify(changes)===JSON.stringify(preview),'검증 후 사원 정보가 변경되었습니다. 다시 검증하세요.')
+      for (const {field,after} of changes) p[field]=after
+      state.logs.unshift({at:now(),actor:users[me],code,action:'인사정보엑셀업로드',changes})
+      return changes
+    }
     if (jobs[g]) {
       const k=jobs[g],row=jobRow(state,g,v)
+      if (k==='계약' && reg.legacyContract(p)) throw Error('재직정보에서 기존 계약종료일을 먼저 이력으로 저장하세요.')
       const error=reg.periodError(k,[...p[k],row],p)
       requireValue(!error,error)
-      p[k].push(row)
+      if (k==='계약') reg.setContracts(p,[...p.계약,row])
+      else p[k].push(row)
       log(state,code,'재직정보엑셀업로드',g,'',row)
       return
     }
@@ -198,9 +228,9 @@ const hrUploadData=(()=>{
       orders.set(r.발령호수,JSON.stringify([r.제목,r.발령일자,r.발령자,r.발령타입]))
     for (const row of rows) {
       try {
-        applyRow(next,row,orders,seen)
-        result.set(row.id,{...row,status:'정상',error:''})
-      } catch (err) {result.set(row.id,{...row,status:'오류',error:err.message})}
+        const changes=applyRow(next,row,orders,seen,commit)
+        result.set(row.id,{...row,changes,status:'정상',error:''})
+      } catch (err) {result.set(row.id,{...row,changes:undefined,status:'오류',error:err.message})}
     }
     const errors=[...result.values()].filter(r=>r.error)
     if (commit && !errors.length) {
@@ -249,5 +279,5 @@ const hrUploadData=(()=>{
     if (commit && count) reg.write(snapshot,next)
     return count
   }
-  return {employment,records,purposes,headers,templates,queue,choices,masked,stage,edit,remove,check,undo}
+  return {employment,basics,records,purposes,headers,templates,queue,choices,masked,stage,edit,remove,check,undo}
 })()

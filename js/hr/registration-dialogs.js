@@ -44,7 +44,8 @@ const hrRegistrationDialogs = (() => {
     input.oninput()
   }
   function periods(kind,people,p,apply) {
-    const rows=structuredClone(p[kind])
+    const legacy=kind==='계약' && data.legacyContract(p)
+    const rows=legacy?[legacy]:structuredClone(p[kind])
     const titles={계약:'계약직정보',휴직:'휴직정보',수습:'수습적용',중도정산:'중도정산이력',퇴직연금:'퇴직연금'}
     const fields={
       계약:['시작일','종료일','고용목적','대체대상자','대체사유','종료사유','전환일','비고'],
@@ -53,7 +54,7 @@ const hrRegistrationDialogs = (() => {
     }[kind]
     const choices={고용목적:['일반',...data.replacements,'프로젝트','단시간근로'],근속포함:['포함','미포함'],연금구분:['DB','DC','IRP']}
     const note=kind==='계약'?'계약 시작일은 '+data.contractLimit()+'까지 지정할 수 있습니다. ':''
-    const form=dialog(titles[kind],`<p>${note}적용한 내역은 사원 정보를 저장할 때 기록됩니다.</p>
+    const form=dialog(titles[kind],`<p>${legacy?'이전 계약종료일과 입사일로 첫 이력을 채웠습니다. 기간을 확인하세요. ':''}${note}적용한 내역은 사원 정보를 저장할 때 기록됩니다.</p>
       <button type="button" data-add>＋ 행 추가</button><div class="hr-reg-periods"></div>`,()=>{
       const err=data.periodError(kind,rows,p)
       if (err) throw Error(err)
@@ -131,17 +132,24 @@ const hrRegistrationDialogs = (() => {
         ${l.changes.map(c=>`<tr><th>${E(c.field)}</th><td>${display(c.before)}</td><td>${display(c.after)}</td></tr>`).join('')}
         </tbody></table>`).join('') || hrViews.empty())
   }
-  function validate(rows) {
-    const errors=rows.flatMap(p=>{
-      const items=data.errors(p)
-      const idKey=p.내외국인여부==='외국인'?'외국인등록번호':'주민등록번호'
-      if (!p[idKey]) items.push({tab:0,kind:'예시값 확인',msg:idKey+' 예시가 없습니다.'})
-      return items.map(err=>`<tr><td>${E(p.사원코드)} ${E(p.사원명)}</td><td>${data.tabs[err.tab]}</td>
-        <td>${err.kind}</td><td>${E(err.msg)}</td></tr>`)
-    })
-    dialog('오류검증',`<p>대상 ${rows.length}명 · 확인할 항목 ${errors.length}건</p>`+(errors.length?
-      `<table><thead><tr><th>사원</th><th>구분</th><th>검증</th><th>내용</th></tr></thead><tbody>${errors.join('')}</tbody></table>`:
-      '<p>발견된 오류가 없습니다.</p>'))
+  function validate(rows,all) {
+    const validation=hrValidationData
+    const form=dialog('오류검증',`<p>대상 ${rows.length}명 · 중복은 전체 사원의 내·외국인별 가상 번호를 비교합니다.</p>
+      <fieldset class="hr-check-options"><legend>검사 항목</legend>
+      ${validation.kinds.map(k=>`<label><input type="checkbox" name="check" value="${k}" checked>${k}</label>`).join('')}
+      </fieldset><button type="button" class="primary" data-run>검증 실행</button>
+      <div aria-live="polite" data-results></div>`)
+    const results=form.querySelector('[data-results]')
+    form.onchange=()=>results.replaceChildren()
+    form.querySelector('[data-run]').onclick=()=>{
+      const selected=new FormData(form).getAll('check')
+      if (!selected.length) {results.textContent='검사 항목을 선택하세요.';return}
+      const errors=validation.registrationIssues(rows,all,selected)
+      results.innerHTML=errors.length?`<p>확인할 항목 ${errors.length}건</p>
+        <table><thead><tr><th>사원</th><th>구분</th><th>검증</th><th>내용</th></tr></thead>
+        <tbody>${errors.map(err=>`<tr><td>${E(err.person)}</td><td>${data.tabs[err.tab]}</td>
+          <td>${err.kind}</td><td>${E(err.msg)}</td></tr>`).join('')}</tbody></table>`:'<p>발견된 오류가 없습니다.</p>'
+    }
   }
   function codes(snapshot,refresh) {
     const {state}=snapshot

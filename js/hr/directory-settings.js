@@ -22,6 +22,8 @@ const hrDirectorySettings=(()=>{
     const panel=(title,key,range)=>`<div class="hpi-panel" data-panel="${key}">
       <h3>${title} <button type="button" data-all>전체선택</button></h3>
       <div class="hc-checks">${data.personalItems.map(g=>{
+        if (key==='items' && g==='가족') return `<label><input type="checkbox" name="familyRelation" aria-label="조직장 가족 관계"
+          ${draft.familyRelation?'checked':''} ${hrCardData.enabled(state,g)?'':'disabled'}>가족(관계만)</label>`
         const disabled=!hrCardData.enabled(state,g) || (key==='items' && !data.items.includes(g))
         return `<label><input type="checkbox" name="${key}" value="${g}" aria-label="${title} ${g}"
           ${draft[key].includes(g)?'checked':''} ${disabled?'disabled':''}>${g}</label>`
@@ -30,16 +32,17 @@ const hrDirectorySettings=(()=>{
         `<option ${v===draft[range]?'selected':''}>${v}</option>`).join('')}</select></label></div>`
     return `<p>선택한 항목만 표시됩니다. 현재는 이번 달에 적용되는 계약, 전체는 등록된 모든 계약입니다.</p>
       ${panel('개인','personalItems','personalRange')}${panel('조직장','items','managerRange')}
-      <p>조직장은 급여정보권한도 필요합니다. 회색으로 잠긴 항목은 미사용 또는 개인 전용입니다.</p>`
+      <p>조직장 가족은 직접 선택해야 관계만 공개됩니다. 이름·생년월일·등록번호는 표시하지 않습니다.</p>
+      <p>책정임금 조회는 조직장에게 급여정보권한도 필요합니다. 회색으로 잠긴 항목은 미사용 또는 개인 전용입니다.</p>`
   }
   function readPanel(form) {
     const checked=name=>[...form.querySelectorAll(`[name="${name}"]:checked`)].map(el=>el.value)
-    return {items:checked('items'),personalItems:checked('personalItems'),
+    return {items:checked('items'),familyRelation:form.elements.familyRelation.checked,personalItems:checked('personalItems'),
       personalRange:form.elements.personalRange.value,managerRange:form.elements.managerRange.value}
   }
   function bindPanel(form) {
     for (const panel of form.querySelectorAll('[data-panel]')) {
-      const boxes=[...panel.querySelectorAll('input:not(:disabled)')], all=panel.querySelector('[data-all]')
+      const boxes=[...panel.querySelectorAll('input:not(:disabled):not([name=familyRelation])')], all=panel.querySelector('[data-all]')
       function sync() {
         all.textContent=boxes.every(b=>b.checked)?'전체해제':'전체선택'
         panel.querySelector('select').disabled=!boxes.some(b=>b.value==='책정임금' && b.checked)
@@ -47,6 +50,7 @@ const hrDirectorySettings=(()=>{
       all.onclick=()=>{
         const value=!boxes.every(b=>b.checked)
         for (const box of boxes) box.checked=value
+        if (!value && panel.dataset.panel==='items') form.elements.familyRelation.checked=false
         sync()
       }
       panel.onchange=sync
