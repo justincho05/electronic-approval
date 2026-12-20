@@ -139,3 +139,52 @@ test('책정임금은 개인과 조직장이 독립적으로 선택하며 현재
   assert.doesNotMatch(run('managed()'),/책정임금|24,000,000/)
   assert.throws(()=>run("grant({personalRange:'잘못된 값'})"),/조회 범위/)
 })
+
+test('첫 조회와 다른 항목 수정 후에도 등록한 직책·국적 등 인적사항을 같은 기준으로 보여 준다',()=>{
+  const run=setup()
+  run(`const basics=()=>{
+    const {info,companies}=read()
+    return [companies[0].직책,info.직책,info['내·외국인 구분'],info['양·음력구분'],
+      info.거주지구분,info['국적(관리용)'],info['국적(신고용)']]
+  }`)
+  assert.equal(run('read().info.복무기간포함'),'안함')
+  const initial=['팀원','팀원','내국인','양력','거주자','대한민국','대한민국']
+  assert.deepEqual([...run('basics()')],initial)
+  assert.equal(run('reg.read().raw'),null)
+  run("update(s=>{s.rows[1].직무='다른 사원 변경'})")
+  assert.deepEqual([...run('basics()')],initial)
+  run("update(s=>{s.rows[0].직무='기획'})")
+  assert.deepEqual([...run('basics()')],initial)
+  run(`update(s=>Object.assign(s.rows[0],{직책:'팀장',양음력:'음력',거주자구분:'비거주자',
+    '국적(관리용)':'일본','국적(신고용)':'미국'}))`)
+  assert.deepEqual([...run('basics()')],['팀장','팀장','내국인','음력','비거주자','일본','미국'])
+  assert.match(run("renderPersonal('인적사항')"),/음력.*일본.*비거주자.*팀장.*미국/s)
+  assert.doesNotMatch(run('JSON.stringify(read())'),/사원시퀀스|출입카드번호|다른 사원 변경/)
+})
+
+test('저장한 고과 점수, 경력 인정값, 출장 부담액이 본인 요약과 상세에 남고 조회 설정을 따른다',()=>{
+  const run=setup()
+  run(`admin(s=>{
+    const person=s.state.rows[0], card=hrCardData.get(s.state,person)
+    card.rows.인사고과.push({고과명:'정기평가',점수:'93',등급:'A',_source:'내부출처'})
+    card.rows.경력.push(hrCardData.calculate('경력',{직장명:'가상직장',입사일:'2022-01-01',
+      퇴사일:'2022-12-31',경력인정률:'50'}))
+    card.rows.출장.push(hrCardData.calculate('출장',{출장국가:'가상국가',회사부담:'15000',본인부담:'0'}))
+    hrCardData.commit(s,[{person,card}],'인사기록카드')
+  })
+  const before=reg.read().raw`)
+  assert.match(run('overview()'),/경력인정률 · 50%.*경력인정기간 · 6개월 1일.*점수 · 93.*회사부담 · 15,000원.*본인부담 · 0원/s)
+  assert.match(run("renderPersonal('인사고과')"),/>점수<.*>등급<.*>93<.*>A</s)
+  assert.match(run("renderPersonal('경력')"),/>경력인정률<.*>경력인정기간<.*>50%<.*>6개월 1일</s)
+  assert.match(run("renderPersonal('출장')"),/>회사부담<.*>본인부담<.*>15,000원<.*>0원</s)
+  assert.doesNotMatch(run('JSON.stringify(read().records)'),/내부출처|인정일수|_source/)
+  assert.equal(run('reg.read().raw===before'),true)
+  run(`grant({items:['출장'],managers:{DEMO002:{hr:true,targets:[{kind:'사원',value:'DEMO001'}]}}})
+    me=1`)
+  assert.match(run('JSON.stringify(dir.read().people)'),/가상국가/)
+  assert.doesNotMatch(run('JSON.stringify(dir.read().people)'),/회사부담|본인부담|15000/)
+  assert.doesNotMatch(run('overview()'),/가상국가|정기평가|가상직장/)
+  run(`me=0;grant({personalItems:['경력','출장']});update(s=>{s.cards.disabled=['출장']})`)
+  assert.match(run('overview()'),/경력인정률 · 50%/)
+  assert.doesNotMatch(run("overview()+renderPersonal('인사고과')+JSON.stringify(read().records)"),/정기평가|가상국가|회사부담|본인부담|점수/)
+})

@@ -112,17 +112,13 @@ const hrRegistrationData = (() => {
   }
 
   // 본인 조회에 공개할 필드만 복사한다. 조직도와 사용자 전환 목록은 그대로 둔다.
-  function project(person) {
-    let row
-    try {
-      const raw=localStorage.getItem(key)
-      row=raw && JSON.parse(raw).rows.find(p=>p.사원코드===person.code)
-    } catch {return person}
-    if (!row || JSON.stringify(row)===JSON.stringify(seed(person))) return person
+  function project(person,state=read().state) {
+    const row=state.rows[person.id]
+    if (row?.사원코드!==person.code) return person
     const info = {...person.info,사원명:row.사원명,소속:row.부서,직급:row.직급,직책:row.직책,
       입사일자:row.입사일,퇴사일자:row.퇴사일,이메일:row['메일(인사)'],'내·외국인 구분':row.내외국인여부,
       '양·음력구분':row.양음력,주소:row.현주소,핸드폰번호:row.핸드폰번호}
-    for (const k of ['프로젝트','직무','성별','생년월일','전화번호','비상연락망(HP)','상세주소','거주지구분','거주지국','국적(관리용)','국적(신고용)'])
+    for (const k of ['프로젝트','직무','성별','생년월일','전화번호','비상연락망(HP)','상세주소','거주지국','국적(관리용)','국적(신고용)'])
       info[k]=row[k]
     info.거주지구분=row.거주자구분
     return {...person,info, name:row.사원명, role:row.직급, site:row.사업장,team:row.부서,start:row.입사일,
