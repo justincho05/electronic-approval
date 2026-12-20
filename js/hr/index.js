@@ -30,7 +30,7 @@ const hrInfo = (() => {
           ${btn('인사데이터검증','hrInfo.validation()','child'+(kind==='validation'?' on':''))}
           ${btn('인사정보등록','hrInfo.register()','child'+(registration?' on':''))}
           ${btn('인사기록카드','hrInfo.card()','child'+(record?' on':''))}
-          ${[1,2].map(i=>btn(hrUpload.title(i),'hrInfo.upload('+i+')','child'+(kind===i?' on':''))).join('')}
+          ${[1,3,2].map(i=>btn(hrUpload.title(i),'hrInfo.upload('+i+')','child'+(kind===i?' on':''))).join('')}
           ${btn('인사정보일괄변경','hrInfo.bulk()','child'+(kind==='bulk'?' on':''))}
           ${btn('인사정보변경승인','hrInfo.review()','child'+(kind==='review'?' on':''))}
           ${btn('휴직신청승인','hrInfo.leaveApproval()','child'+(kind==='leave'?' on':''))}
@@ -50,6 +50,7 @@ const hrInfo = (() => {
     else if (registration) hrRegistration.mount(root,code,audit)
     else if (personal) personalView(root)
     else hrDirectory.mount(root)
+    if (record || registration) hrTutorial.mount(root,record)
     window.scrollTo(0,0)
   }
 

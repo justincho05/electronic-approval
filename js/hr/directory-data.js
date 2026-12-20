@@ -4,6 +4,7 @@ const hrDirectoryData=(()=>{
   const kinds={사업장:'사업장',부서:'부서',근무조:'근무조',사원:'사원코드'}
   // 인사기록카드에 새 필드가 생겨도 조직장에게 자동 공개하지 않는다.
   const columns={
+    가족:'관계',
     학력:'학교명 입학일 졸업일 구분 소재지 전공 부전공 학위구분 주야 본교 학점 최종학력 입사학력',
     경력:'직장명 입사일 퇴사일 근무년한 경력인정률 경력인정기간 담당업무 직위 퇴직사유 근속기간포함',
     자격면허:'자격종류명 취득일 만료일 발행기관 보수교육여부 보수교육시작일 보수교육종료일',
@@ -36,7 +37,7 @@ const hrDirectoryData=(()=>{
   const personalItems=[...hrRecords.sections,'책정임금']
   function settings(state) {
     const dir=state.directory || {}, selected=dir.personalItems
-    return {items:selectedItems(state),managers:structuredClone(dir.managers || {}),
+    return {items:selectedItems(state),familyRelation:dir.familyRelation===true,managers:structuredClone(dir.managers || {}),
       personalItems:selected===undefined?[...hrRecords.sections]:personalItems.filter(g=>Array.isArray(selected) && selected.includes(g)),
       personalRange:dir.personalRange==='전체'?'전체':'현재',
       // 기존에 조직장에게 부여한 전체 계약 조회 범위는 유지한다.
@@ -47,6 +48,8 @@ const hrDirectoryData=(()=>{
     const {state}=snapshot
     const directory={...state.directory}
     if (draft.items) directory.items=items.filter(g=>draft.items.includes(g))
+    // 과거의 전체선택이나 알 수 없는 저장값으로 가족 공개를 활성화하지 않는다.
+    if (Object.hasOwn(draft,'familyRelation')) directory.familyRelation=draft.familyRelation===true && card.enabled(state,'가족')
     if (draft.personalItems) directory.personalItems=personalItems.filter(g=>draft.personalItems.includes(g))
     for (const key of ['personalRange','managerRange']) if (Object.hasOwn(draft,key)) {
       if (!['현재','전체'].includes(draft[key])) throw Error('책정임금 조회 범위를 확인하세요.')
@@ -101,6 +104,12 @@ const hrDirectoryData=(()=>{
     for (const g of sections.flatMap(card.names)) {
       if (g==='인적사항') continue
       if (g==='책정임금') {person.records[g]=wages(p,state.directory.managerRange ?? '전체');continue}
+      if (g==='가족') {
+        const relations=card.options(state,'관계')
+        const family=Array.isArray(rows.가족)?rows.가족:[]
+        person.records[g]=family.filter(r=>relations.includes(r?.관계)).map(r=>({관계:r.관계}))
+        continue
+      }
       const fields=columns[g].split(' ')
       person.records[g]=(history[g] || rows[g] || []).map(r=>Object.fromEntries(fields.map(k=>[k,r[k]])))
     }
@@ -113,6 +122,7 @@ const hrDirectoryData=(()=>{
     const managed=eligible(own) && rule?.hr===true
     // 등록되지 않은 계정은 기존 본인 조회만 유지한다. 대상이 사라져도 전체 조회로 확대하지 않는다.
     const selected=managed?selectedItems(state):defaults
+    if (managed && state.directory.familyRelation===true) selected.splice(selected[0]==='인적사항'?1:0,0,'가족')
     const sections=selected.filter(g=>card.enabled(state,g) && (g!=='책정임금' || (managed && rule.pay===true)))
     const people=state.rows.flatMap((p,id)=>(managed?matches(p,rule.targets):p===own)?[project(state,p,id,sections)]:[])
     return {managed,people}

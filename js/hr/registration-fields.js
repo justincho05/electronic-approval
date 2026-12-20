@@ -3,7 +3,8 @@ const hrRegistrationFields = (() => {
   const date='date', code='code', text='text', fixed='fixed'
   const radio=(...values)=>({radio:values})
   const yesNo=radio('적용','미적용')
-  const masked=(p,label)=>['예시 '+p.사원코드, '마스킹 '+label+' · '+p.사원시퀀스]
+  const masked=(p,label)=>['예시 '+p.사원코드, '마스킹 '+label+' · '+p.사원시퀀스,
+    ...(['내국인','외국인'].includes(label)?['중복검증용 · '+label]:[])]
   const bank=['예시은행 · ****-01','가상은행 · ****-02']
   function schema(p,state) {
     const domestic=p.내외국인여부==='내국인', active=p.근태적용여부==='적용'
@@ -45,7 +46,7 @@ const hrRegistrationFields = (() => {
     ]
   }
   function value(p,k) {
-    if (k==='계약종료일') return data.latest(p.계약,'종료일')
+    if (k==='계약종료일') return data.latest(p.계약,'종료일') || data.legacyContract(p)?.종료일 || ''
     if (k==='근태사용') return p.근태적용여부==='적용'?'여':'부'
     if (k==='근무분류') return p.근태적용여부==='미적용'?'미적용':
       p.기타근무시간==='기타근무'?data.timeCodes[p.근무시간코드] || '':p.근무조?.startsWith('교대')?'교대근무':'표준근무'
@@ -61,8 +62,9 @@ const hrRegistrationFields = (() => {
     if (kind.radio) return kind.radio.map(option=>`<label><input type="radio" name="${k}" value="${option}" ${off} ${v===option?'checked':''}>${option}</label>`).join('')
     if (kind.period) {
       const rows=p[kind.period]
-      const last=[...rows].sort((a,b)=>(b.종료일 || b.시작일).localeCompare(a.종료일 || a.시작일))[0]
-      const summary=last?[last.시작일,last.종료일].filter(Boolean).join(' ~ '):''
+      const legacy=kind.period==='계약' && data.legacyContract(p)
+      const last=legacy || [...rows].sort((a,b)=>(b.종료일 || b.시작일).localeCompare(a.종료일 || a.시작일))[0]
+      const summary=last?[last.시작일,last.종료일].filter(Boolean).join(' ~ ')+(legacy?' (이력 생성 전)':''):''
       return `<output title="${E(summary)}">${E(summary) || '—'}</output><button type="button" data-period="${kind.period}">${kind.title}</button>`
     }
     if (kind==='weekly') {
@@ -101,6 +103,7 @@ const hrRegistrationFields = (() => {
   }
 
   function assign(p,k,v) {
+    if (k==='계약') return data.setContracts(p,v)
     p[k]=v
     if (k==='내외국인여부') {
       if (v==='내국인') {p.외국인등록번호='';p.외국인체류자격='';hrPayrollData.domestic(p)}

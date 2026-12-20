@@ -170,7 +170,7 @@ const hrRegistration = (() => {
       const rows=list.targets().map(p=>p.사원코드===current()?draft:p)
       if (draft && !original) rows.push(draft)
       if (!rows.length) return toast('검증할 사원이 없습니다.')
-      dialogs.validate(rows)
+      dialogs.validate(rows,[...snapshot.state.rows,draft].filter(Boolean))
     }
     if (code) {
       const target=snapshot.state.rows.find(p=>p.사원코드===code)

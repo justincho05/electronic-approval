@@ -131,3 +131,25 @@ test('허용한 각 분류의 카드와 상세 메뉴가 같은 항목으로 연
   assert.match(overview,/경력 상세보기/)
   assert.doesNotMatch(overview,/대출 상세보기|가족 상세보기|인보증 상세보기/)
 })
+
+test('가족은 전체선택과 분리된 명시적 허용 후 관리대상에 한해 표준 관계만 표시한다',()=>{
+  const run=setup()
+  run(`card.rows.가족=[{관계:'자녀',성명:'비공개이름',생년월일:'비공개날짜',주민등록번호:'비공개번호',수당:'여'},
+        {관계:'비공개자유입력'}]
+    state.cards={byCode:{DEMO001:card}}
+    rule.targets=[{kind:'사원',value:'DEMO001'}]
+    const family=on=>{me=reg.admin;d.save(snap,{familyRelation:on});me=1}
+    grant();items([...d.items,'가족'])`)
+  assert.doesNotMatch(run('base()+JSON.stringify(readPeople())'),/가족|비공개/)
+  assert.throws(()=>run('d.save(snap,{familyRelation:true})'),/인사팀/)
+  assert.doesNotMatch(run("family('true');base()"),/가족 상세보기/)
+  run('family(true)')
+  assert.equal(run('codes()'),'DEMO001')
+  assert.equal(run('JSON.stringify(readPeople()[0].records.가족)'),'[{"관계":"자녀"}]')
+  assert.match(run('base()'),/가족 상세보기.*자녀/s)
+  assert.match(run("screen('가족')"),/관계.*자녀/s)
+  assert.doesNotMatch(run("screen('가족')+base()+JSON.stringify(readPeople())"),/비공개|주민등록번호|수당/)
+  assert.doesNotMatch(run("rule.hr=false;grant();base()"),/가족 상세보기/)
+  assert.doesNotMatch(run("rule.hr=true;grant();family(false);base()"),/가족 상세보기/)
+  assert.doesNotMatch(run("family(true);snap.state.cards.disabled=['가족'];grant();base()"),/가족 상세보기/)
+})

@@ -45,6 +45,9 @@ const hrRegistrationData = (() => {
   function read() {
     const raw = localStorage.getItem(key)
     const state = raw===null ? {rows:ids.map(i=>seed(hrRecords.employee(i))),logs:[],extra:{},sort:[]} : JSON.parse(raw)
+    // 종료일만 저장하던 형식도 읽되, 조회만으로 이력을 저장하지 않는다.
+    if (Array.isArray(state?.rows)) for (const p of state.rows)
+      if (p?.계약종료일 && p.계약===undefined) p.계약=[]
     if (!Array.isArray(state?.rows) || !Array.isArray(state.logs) || !state.extra || !Array.isArray(state.sort)
       || state.rows.length<ids.length || state.rows.some((p,i)=>{
         const expected=blank(i+1)
@@ -153,6 +156,15 @@ const hrRegistrationData = (() => {
     }
     return ''
   }
+  function legacyContract(p) {
+    if (!p.계약.length && p.계약종료일)
+      return {시작일:p.입사일,종료일:p.계약종료일,고용목적:'일반'}
+  }
+  function setContracts(p,rows) {
+    p.계약=rows
+    // 마지막 이력을 직접 삭제한 경우에도 이전 종료일이 부활하지 않도록 한다.
+    if (Object.hasOwn(p,'계약종료일')) p.계약종료일=latest(rows,'종료일')
+  }
   function errors(p) {
     const result=[]
     const add=(tab,k,msg,kind='필수입력사항')=>result.push({tab,k,msg,kind})
@@ -168,7 +180,8 @@ const hrRegistrationData = (() => {
     for (const k of ['메일(인사)','메일(급여)'])
       if (p[k] && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p[k])) add(0,k,'메일 주소 형식을 확인하세요.','입력형식')
     for (const k of ['계약','휴직','중도정산','수습','퇴직연금']) {
-      const msg=periodError(k,p[k],p)
+      const legacy=k==='계약' && legacyContract(p)
+      const msg=periodError(k,legacy?[legacy]:p[k],p)
       if (msg) add(1,k,msg,'날짜형식')
     }
     result.push(...hrPayrollData.errors(p))
@@ -189,6 +202,7 @@ const hrRegistrationData = (() => {
     if (!identity || identity.사원코드!==p.사원코드 || identity.사원시퀀스!==p.사원시퀀스)
       throw Error('사원코드와 사원시퀀스를 확인하세요.')
     p.사원명=p.사원명.trim()
+    if (p.계약.length || old?.계약.length) setContracts(p,p.계약)
     hrPayrollData.checkHistory(old,p,state)
     const error=errors(p)[0]
     if (error) throw Error(error.msg)
@@ -205,5 +219,5 @@ const hrRegistrationData = (() => {
     return true
   }
   return {key,admin,isAdmin,read,write,personalRequest,personalProfile,save,project,blank,options,codeNumber,codes,timeCodes,tabs,
-    periodError,contractLimit,replacements,latest,errors,validDate,tabOrder}
+    legacyContract,setContracts,periodError,contractLimit,replacements,latest,errors,validDate,tabOrder}
 })()

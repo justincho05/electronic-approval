@@ -67,15 +67,17 @@ const hrPayrollData=(()=>{
     }
   }
 
+  const errorFields=[...foreign,'학자금공제시작일','학자금상환금액','감면시작일','감면대상',
+    '적용율(국민)','적용율(고용)','부양가족수','건강보험번호',...plans]
   function errors(p) {
     const list=[]
-    const add=(k,msg)=>list.push({tab,k,msg,kind:'입력형식'})
+    const add=(k,msg,kind='입력형식')=>list.push({tab,k,msg,kind})
     for (const k of foreign) if (foreignOnly(p,k) && p[k]==='여') add(k,'외국인 적용 항목을 확인하세요.')
     for (const k of ['학자금공제','감면']) {
       const on=k==='감면'?p.감면유형:p.학자금의무상환==='여'
       const start=p[k+'시작일'], end=p[k+'종료일']
       if (!on) continue
-      if (!reg.validDate(start) || !reg.validDate(end) || start>end) add(k+'시작일',k+'기간을 확인하세요.')
+      if (!reg.validDate(start) || !reg.validDate(end) || start>end) add(k+'시작일',k+'기간을 확인하세요.','날짜형식')
       if (k==='감면' && !p.감면대상) add('감면대상','감면대상을 선택하세요.')
       if (k==='학자금공제' && (!amount(p.학자금상환금액) || !+p.학자금상환금액))
         add('학자금상환금액','학자금 상환금액을 원 단위로 입력하세요.')
@@ -181,6 +183,6 @@ const hrPayrollData=(()=>{
     reg.write(snapshot,{...state,rows,logs:[...logs,...state.logs]})
   }
   const healthNumbers=['예시 · ****01','예시 · ****02']
-  return {tab,plans,value,optional,steps,healthNumbers,foreignOnly,covered,assign,domestic,insurance,premium,errors,convert,
+  return {tab,plans,errorFields,value,optional,steps,healthNumbers,foreignOnly,covered,assign,domestic,insurance,premium,errors,convert,
     contract,validateContract,checkHistory,actions,preview,apply,wageCodes,amount}
 })()

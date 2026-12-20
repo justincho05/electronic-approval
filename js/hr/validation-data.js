@@ -8,6 +8,31 @@ const hrValidationData=(()=>{
   const masked=p=>hrRegistrationFields.masked(p,p.내외국인여부)
   const national=p=>!!p.주민등록번호!==!!p.외국인등록번호 ? (p.주민등록번호?'내국인':'외국인') : ''
   const household=(p,s,g)=>g==='hr'?hrBulkData.value(s,p,'세대주여부'):p.세대주여부
+  // 선택 범위나 사업장 밖의 사원까지 대조한다. 저장 전 편집본은 같은 코드의 원본을 대체한다.
+  function duplicates(rows) {
+    const seen=new Map(), repeated=new Set()
+    for (const p of new Map(rows.map(p=>[p.사원코드,p])).values()) {
+      const value=String(identity(p)??'').trim()
+      if (!value) continue
+      const key=personal(p)+'/'+value
+      if (seen.has(key)) repeated.add(seen.get(key)).add(p.사원코드)
+      else seen.set(key,p.사원코드)
+    }
+    return repeated
+  }
+  const numberChecks={number:'등록번호 미입력',duplicate:'등록번호 중복',format:'등록번호 형식오류'}
+  const kinds=[...Object.values(numberChecks),'필수입력사항','날짜형식','입력형식']
+  function registrationIssues(rows,all,selected=kinds) {
+    const repeated=duplicates([...all,...rows])
+    return rows.flatMap(p=>{
+      const issues=reg.errors(p)
+      for (const [id,kind] of Object.entries(numberChecks)) {
+        const rule=byId(id)
+        if (rule.test(p,null,'hr',issues,repeated)) issues.push({kind,tab:0,msg:rule.text})
+      }
+      return issues.filter(e=>selected.includes(e.kind)).map(e=>({...e,person:p.사원코드+' '+p.사원명}))
+    })
+  }
   const rules=[]
   function add(id,field,text,guide,test,{level=2,fix,method=fix?'자동':'수동',tab=0,targets=groups}={}) {
     rules.push({id,field,text,guide,test,level,fix,method,tab,targets})
@@ -17,12 +42,14 @@ const hrValidationData=(()=>{
     '사원번호는 직접 바꾸지 마세요. 서비스센터에 A/S를 요청하세요. 체험판은 요청을 전송하지 않습니다.',
     p=>/[^a-zA-Z0-9가-힣]/.test(p.사원코드),{level:1,method:'A/S요청'})
   add('format','주민등록번호','주민(외국인)등록번호 형식이 아닙니다.',
-    '내·외국인 구분에 맞는 마스킹 예시를 선택하세요.',p=>identity(p) && !masked(p).includes(identity(p)))
+    '내·외국인 구분에 맞는 마스킹 예시를 선택하세요.',p=>String(identity(p)??'').trim() && !masked(p).includes(identity(p)))
+  add('duplicate','주민등록번호','주민(외국인)등록번호가 다른 사원과 중복됩니다.',
+    '사원별로 다른 마스킹 예시를 선택하세요.',(p,s,g,errors,repeated)=>repeated.has(p.사원코드),{targets:['hr']})
   add('sex','성별','주민(외국인)등록번호 뒷자리 첫번째 숫자가 성별과 일치하지 않습니다.',
     '가상 표본의 기준 성별로 수정합니다.',(p,s,g)=>g!=='hr' && p.기준성별 && p.성별 && p.성별!==p.기준성별,
     {fix:p=>p.기준성별,targets:['day','pay']})
   add('number','주민등록번호','주민(외국인)등록번호가 입력되지 않았습니다.',
-    '주민등록번호 또는 외국인등록번호는 예시만 선택하세요.',p=>p.내외국인여부 && !identity(p))
+    '주민등록번호 또는 외국인등록번호는 예시만 선택하세요.',p=>p.내외국인여부?!String(identity(p)??'').trim():!p.주민등록번호 && !p.외국인등록번호)
   add('origin','내외국인여부','내/외국인 여부가 설정되지 않았습니다.',
     '등록번호 예시가 한 종류일 때 해당 구분을 적용합니다. 구분이 불명확하면 직접 입력하세요.',
     p=>!p.내외국인여부,{fix:national})
@@ -42,12 +69,20 @@ const hrValidationData=(()=>{
     {fix:()=>'미해당',targets:['day','pay']})
   add('gender','성별','성별이 입력되지 않았습니다.','인적정보에서 성별을 선택하세요.',p=>!p.성별,{level:3})
   // 등록 화면과 동일한 기준으로 사원당 한 번만 검사한다.
+  add('legacyContract','계약','계약종료일만 있고 계약 이력이 없습니다.',
+    '입사일부터 이전 계약종료일까지 일반 계약 1건을 생성합니다. 기간 오류는 계약직정보에서 먼저 수정하세요.',
+    p=>{
+      const legacy=reg.legacyContract(p)
+      return legacy && (!p.퇴사일 || reg.validDate(p.퇴사일)) && !reg.periodError('계약',[legacy],p)
+    },
+    {targets:['hr'],tab:1,fix:p=>[reg.legacyContract(p)]})
   const checks=[
     ['사원명 생년월일 결혼일 메일(인사) 메일(급여)',0],
     ['입사일 그룹입사일 퇴사일 사업장 부서 재직구분 고용형태 직급 직종 급여형태 계약 휴직 중도정산 수습 퇴직연금',1],
-    ['출퇴근적용여부 근무시간코드 주시간',2]
+    ['출퇴근적용여부 근무시간코드 주시간',2],
+    [hrPayrollData.errorFields,hrPayrollData.tab]
   ]
-  for (const [fields,tab] of checks) for (const field of fields.split(' ')) {
+  for (const [fields,tab] of checks) for (const field of Array.isArray(fields)?fields:fields.split(' ')) {
     const required=['직종','급여형태'].includes(field)
     const text=required?field+(field==='직종'?'이':'가')+' 설정되지 않았습니다.':field==='그룹입사일'?'입사일이 그룹입사일보다 이전이거나 그룹입사일이 잘못되었습니다.':field+' 입력값을 확인하세요.'
     add('reg'+field,field,text,reg.tabs[tab]+'에서 '+field+' 항목을 확인하고 저장하세요.',
@@ -96,10 +131,11 @@ const hrValidationData=(()=>{
   function scan(s,g,sites) {
     const rows=catalog(g).filter(r=>!s.validation.excluded.includes(key(g,r.id)))
       .map(r=>({id:r.id,pending:[],done:[]}))
+    const repeated=g==='hr'?duplicates(s.rows):null
     for (const p of records(s,g)) {
       if (g!=='pay' && sites.length && !sites.includes(p.사업장)) continue
       const errors=g==='hr'?reg.errors(p):[]
-      for (const row of rows) if (byId(row.id).test(p,s,g,errors)) row.pending.push(p.사원코드)
+      for (const row of rows) if (byId(row.id).test(p,s,g,errors,repeated)) row.pending.push(p.사원코드)
     }
     return rows.sort((a,b)=>(rowLevel(a)||4)-(rowLevel(b)||4))
   }
@@ -117,7 +153,8 @@ const hrValidationData=(()=>{
       s.cards??={}
       s.cards.byCode??={}
       s.cards.byCode[code]=card
-    } else p[field]=after
+    } else if (rule.id==='legacyContract') reg.setContracts(p,after)
+    else p[field]=after
     if (g==='hr') s.logs.unshift({code,at:now(),actor:users[me],action:'인사데이터검증 자동수정',changes:[{field,before,after}]})
     return true
   }
@@ -212,6 +249,6 @@ const hrValidationData=(()=>{
       p[field]=value
     })
   }
-  return {names,groups,levels,read,catalog,byId,key,label,next,find,person,personal,masked,rowLevel,summary,
+  return {kinds,registrationIssues,names,groups,levels,read,catalog,byId,key,label,next,find,person,personal,masked,rowLevel,summary,
     configure,exclude,due,run,recheck,act,exampleOptions,saveExample}
 })()
