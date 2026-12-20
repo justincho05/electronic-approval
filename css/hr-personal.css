@@ -1,0 +1,49 @@
+/* 개인 조회 또는 인사팀의 개인 조회 설정에만 적용한다. */
+.hpi-toolbar,.hpi-panel h3{display:flex;align-items:center;gap:7px}
+.hpi-toolbar h2{margin:12px auto 12px 0}
+.hpi-fields dd{gap:8px;flex-wrap:wrap;white-space:pre-wrap}
+.hpi-fields dd>span:empty{display:none}
+.hpi-fields :is(select,input,textarea){flex:1 1 110px;min-width:0;max-width:100%;margin:0;padding:6px 8px;font:inherit}
+.hpi-fields textarea{resize:vertical}
+.hpi-fields details summary{cursor:pointer}
+.hpi-fields details span{display:block;line-height:1.8;color:#526880}
+.hpi-fields [data-phone]{color:#127256;font-weight:600;white-space:nowrap}
+.hpi-company .hr-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+.hpi-company h3{font-size:13px;margin:15px 0 8px;color:#526880}
+.hpi-note{background:#f1f7fc;border:1px solid #dce8f4;color:#304d6e;line-height:1.6;padding:12px;margin-bottom:10px}
+.hpi [role=alert]:not(:empty){color:#a73223;background:#fff5f2;padding:10px;margin-bottom:10px}
+.hpi .hr-scroll table{min-width:100%;width:auto;table-layout:auto;white-space:nowrap}
+.hpi .hr-card{overflow-wrap:anywhere;min-width:0}
+.hpi .hr-card p{line-height:1.5;margin:0}
+.hpi .hr-card small{color:#536679}
+.hpi-avatar{width:54px;height:54px;font-size:21px;white-space:normal}
+.hpi-avatar[data-color="1"]{background:#dcefff;color:#1565a9}
+.hpi-avatar[data-color="2"]{background:#d6f1e8;color:#126149}
+.hpi-avatar[data-color="3"]{background:#efe7ff;color:#654296}
+.hpi-stamp{display:inline-grid;place-content:center;font-size:14px;min-width:46px;height:46px;color:#bb423a;border:2px solid;border-radius:5px;padding:3px;font-weight:700}
+.hpi-stamp[data-type="2"]{border-radius:50%}
+.hpi-stamp[data-type="3"]{font-family:serif;transform:rotate(-6deg);border:none;font-size:19px;color:#354c6e}
+.hr-reg-dialog.hpi-password label{display:grid;grid-template-columns:minmax(110px,28%) minmax(0,1fr)}
+.hpi-password input{background:#fff6f4;height:32px}
+.hpi-policy{overflow:auto;max-height:52vh}
+.hpi-policy th{position:sticky;top:0}
+.hpi-policy :is(th,td):not(:first-child){text-align:center;width:23%}
+.hpi-policy input{accent-color:#167aca}
+dialog:has(.hpi-panel){width:min(900px,95vw)}
+.hpi-panel{border:1px solid #d9e3ef;padding:10px}
+.hpi-panel h3 button{margin-left:auto;margin-right:0}
+.hpi-panel .hc-checks{grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;margin:7px 0}
+.hpi-panel .hc-checks label{cursor:pointer;color:#38526e;padding:8px 5px}
+.hpi-panel .hc-checks label:has(:checked){background:#eff7ff;border-color:#87b9e8;color:#115289}
+.hpi-panel .hc-checks label:has(:disabled){opacity:.5;cursor:default}
+.hpi-panel>label select{max-width:122px}
+.hr-reg-dialog:has(.hpi-panel) footer{position:sticky;bottom:-18px;background:white;padding:10px 0;border-top:1px solid #d9e3ef}
+.hpi-panel .hc-checks label:has(input:not(:checked)){color:#657687;background:#fafbfc}
+@media(max-width:860px){
+  .hpi-panel .hc-checks{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:650px){
+  .hpi-company .hr-fields,.hpi .hpi-fields{grid-template-columns:minmax(0,1fr)}
+  .hpi-panel .hc-checks{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .hpi .hr-fields dd{padding-inline:7px}
+}

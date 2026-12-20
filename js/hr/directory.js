@@ -88,6 +88,7 @@ const hrDirectory = (() => {
     root.innerHTML = `<div class="hr-reg-bar">
       <span>${managed?'조직장 · 관리대상 '+people.length+'명':'본인 조회'}</span>
       ${hrRegistrationData.isAdmin()?`<button type="button" data-config="manager">조직장관리</button>
+        <button type="button" data-config="profile">기본정보 수정항목 설정</button>
         <button type="button" data-config="items">인사조회항목 설정</button>`:''}
     </div><div class="hr-filters">
       <div class="hr-filterrow">${fields.slice(0,3).map(filterButton).join('')}

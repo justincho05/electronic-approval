@@ -83,6 +83,24 @@ const hrRegistrationData = (() => {
     personalViews.set(result,{code,raw:snapshot.raw})
     return result
   }
+  // 개인 설정은 본인에게 발급한 화면에서만 저장한다. 직원 원본과 승인 대기 정보는 건드리지 않는다.
+  const profiles=new WeakMap()
+  function personalProfile(view,patch) {
+    if (!ids.includes(me)) throw Error('가상 사용자를 확인하세요.')
+    const snapshot=read(), {state}=snapshot, code=hrRecords.employee(me).code
+    if (patch) {
+      const previous=profiles.get(view)
+      if (previous?.code!==code || !hrPersonalAuth.unlocked(view)) throw Error('본인 확인 후 다시 수정하세요.')
+      if (previous.raw!==snapshot.raw) throw Error('다른 창에서 인사정보를 수정했습니다. 취소 후 다시 확인하세요.')
+      const next=hrPersonalData.update(state,code,patch,view)
+      persist(snapshot,{...state,profiles:{...state.profiles,[code]:next}})
+      hrPersonalAuth.lock(view)
+      profiles.delete(view)
+    }
+    const result=hrPersonalData.project(snapshot.state,code)
+    profiles.set(result,{code,raw:snapshot.raw})
+    return result
+  }
   function options(state,name) {
     const field=['거주지국','국적(신고용)'].includes(name)?'국적(관리용)':name
     return [...(codes[field] || []),...(state.extra[field] || [])]
@@ -190,6 +208,6 @@ const hrRegistrationData = (() => {
     write(snapshot,{...state,rows,logs:[log,...state.logs]})
     return true
   }
-  return {key,admin,isAdmin,read,write,personalRequest,save,project,blank,options,codeNumber,codes,timeCodes,tabs,
+  return {key,admin,isAdmin,read,write,personalRequest,personalProfile,save,project,blank,options,codeNumber,codes,timeCodes,tabs,
     periodError,contractLimit,replacements,latest,errors,validDate,tabOrder}
 })()
