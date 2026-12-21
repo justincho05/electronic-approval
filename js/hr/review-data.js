@@ -2,12 +2,12 @@
 const hrReviewData=(()=>{
   const reg=hrRegistrationData, card=hrCardData
   const personal='인적정보'
-  const tabs=[personal,'기타정보','가족','학력','경력','자격면허','외국어','동호회','추천']
+  const tabs=[personal,'기타정보',...card.changeTables]
   const others={'기타정보':'채용·거주','기타정보(신체)':'신체','기타정보(병역·보훈)':'보훈·병역'}
   const parts=tab=>tab==='기타정보'?Object.keys(others):[tab]
   const groups=tabs.flatMap(parts)
   const statuses=['대기','승인','반려','재요청','승인취소','자동승인']
-  const table=g=>tabs.slice(2).includes(g)
+  const table=g=>card.changeTables.includes(g)
   const household='세대주여부'
   const idTypes={주민등록번호:'내국인',외국인등록번호:'외국인'}
   const fields=g=>g===personal?
@@ -87,6 +87,16 @@ const hrReviewData=(()=>{
     const c=card.get(s,p)
     return table(g)?c.rows[g]:c.info
   }
+  // 엑셀 원본은 업로드 번호로, 수기 행은 첫 신청 때 발급한 번호로 구별한다.
+  const rowId=r=>Number.isSafeInteger(r._uploadId)?'excel/'+r._uploadId:r._recordId
+  const sourceId=i=>i.recordId ?? (i.careerUploadId!=null?'excel/'+i.careerUploadId:undefined)
+  function sourceIndex(list,item) {
+    const id=sourceId(item)
+    if (!id) return -1
+    const index=list.findIndex(r=>rowId(r)===id)
+    if (index<0 || list.some((r,n)=>n!==index && rowId(r)===id)) return -1
+    return fields(item.group).every(k=>String(list[index][k]??'')===item.before[k])?index:-1
+  }
   function applicable(g,k,row) {
     return g!==personal || !idTypes[k] || idTypes[k]===row.내외국인여부
   }
@@ -142,19 +152,16 @@ const hrReviewData=(()=>{
     }
     const item={group:g,op,before,after,status:'대기',file:attachment?'예시 증빙.pdf':''}
     ensure(changed(item).length,'변경된 항목이 없습니다.')
-    if (g==='경력') {
-      // 구버전에서 중복 변환한 경력은 신청자가 선택한 원본의 업로드 번호로 구분한다.
-      // 화면이 보낸 번호를 믿지 않고 현재 저장된 행에서 직접 가져온다.
+    if (table(g)) {
       if (op!=='신규') {
-        const key=card.careerKey(old)
-        if (Number.isSafeInteger(old._uploadId) && source.filter(r=>r._uploadId===old._uploadId).length===1)
-          item.careerUploadId=old._uploadId
-        else ensure(!source.some(r=>r!==old && card.careerKey(r)===key),
-          '중복된 경력을 구분할 수 없습니다. 인사팀에 인사기록카드의 경력 확인을 요청하세요.')
+        const id=rowId(old),key=card.recordKey(g,old)
+        ensure(!source.some(r=>r!==old && (id?rowId(r)===id:card.recordKey(g,r)===key)),
+          g+' 중복으로 원본을 구분할 수 없습니다. 인사기록카드를 확인하세요.')
+        if (id) item.recordId=id
       }
       if (op!=='삭제') {
-        const key=card.careerKey(after)
-        ensure(!source.some(r=>(op==='신규' || r!==old) && card.careerKey(r)===key),'이미 등록된 경력과 중복됩니다.')
+        const key=card.recordKey(g,after)
+        ensure(!source.some(r=>(op==='신규' || r!==old) && card.recordKey(g,r)===key),'이미 등록된 '+g+' 정보와 중복됩니다.')
       }
     }
     return item
@@ -167,20 +174,21 @@ const hrReviewData=(()=>{
     const c=g===personal && !changed(item).includes(household)?null:card.get(state,p)
     const changes=[]
     if (table(g)) {
-      const list=c.rows[g], same=(row,record)=>fields(g).every(k=>String(row[k]??'')===record[k])
-      const matches=list.filter(r=>same(r,before) && (item.careerUploadId==null || r._uploadId===item.careerUploadId))
-      if (op!=='신규') ensure(matches.length===1,conflict)
-      const old=matches[0]
-      if (op==='삭제') list.splice(list.indexOf(old),1)
+      const list=c.rows[g],index=sourceIndex(list,item),old=list[index]
+      if (op!=='신규') {
+        ensure(sourceId(item),'이전 신청의 원본 번호가 없습니다. 반려 후 원본을 확인해 새로 신청하세요.')
+        ensure(old,conflict)
+      }
+      if (op==='삭제') list.splice(index,1)
       else {
-        const key=g==='경력'?card.careerKey(after):null
-        ensure(!list.some(r=>r!==old && (key?card.careerKey(r)===key:same(r,after))),conflict)
+        const key=card.recordKey(g,after)
+        ensure(!list.some(r=>r!==old && card.recordKey(g,r)===key),conflict)
         const row=card.calculate(g,{...old,...after,_source:'manual'})
         delete row._uploadId
         delete row._uploaded
         validate(g,row)
         if (op==='신규') list.push(row)
-        else list[list.indexOf(old)]=row
+        else list[index]=row
       }
       changes.push({field:g,before,after})
     } else {
@@ -229,6 +237,16 @@ const hrReviewData=(()=>{
     const seq=requests.filter(r=>r.code===code && r.day===day).length+1
     const items=entries.map(e=>makeItem(state,p,e))
     const request={id:requests.length+1,day,code,seq,items}
+    // 미리보기에서는 원본을 건드리지 않는다. 신청을 저장할 때만 번호 없는 행을 연결한다.
+    items.forEach((item,n)=>{
+      if (!table(item.group) || item.op==='신규' || item.recordId) return
+      state.cards??={}
+      state.cards.byCode??={}
+      const c=state.cards.byCode[code]??=card.get(state,p)
+      const row=c.rows[item.group][entries[n].index]
+      row._recordId??='manual/'+request.id+'/'+n
+      item.recordId=row._recordId
+    })
     for (const item of items) {
       if (!automatic(settings,item.group)) continue
       const actor=person(state,settings.processor)
@@ -297,5 +315,5 @@ const hrReviewData=(()=>{
       (asc?1:-1)*(a.r.seq-b.r.seq))
   }
   return {read,initialize,create,defaults,configure,automatic,recipients,submit,decide,query,groups,tabs,parts,personal,table,fields,
-    itemFields,historyFields,makeItem,applicable,fixed,mandatory,choices,person,pending,waiting,target,changed,current,statuses}
+    itemFields,historyFields,makeItem,sourceId,sourceIndex,applicable,fixed,mandatory,choices,person,pending,waiting,target,changed,current,statuses}
 })()
