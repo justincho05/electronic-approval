@@ -254,7 +254,10 @@ const hrSchedulePanel=(()=>{
       <div class="hrs-tools"><button type="button" data-view="today">당일 발생</button>
         <button type="button" data-view="soon">예정 일정</button>
         <button type="button" data-view="left">남은 월간 일정</button></div>
-      <label hidden data-types>일정 종류<select aria-label="일정 종류"></select></label>
+      <div hidden data-types>
+        <label>일정 종류<select aria-label="일정 종류"></select></label>
+        <button type="button" data-clear-date hidden>날짜 선택 해제</button>
+      </div>
       <div role="status" data-status></div>
       <div data-agenda aria-live="polite"></div>
       <p>현재 조회 조건에서 일정을 누르면 해당 사원만 표시합니다. 퇴직자의 과거 일정을 보려면 조회기준을 전체 또는 퇴직으로 선택하세요.</p>
@@ -267,7 +270,32 @@ const hrSchedulePanel=(()=>{
       const dateNow=today(), people=matching(), state=snapshot.state
       const events=data.events(state,month,people)
       const summary=items=>items.length+'건 · 대상자 '+data.count(items)+'명'
-      find('[data-count]').textContent=month+' · '+summary(events)
+      let calendar=events,agenda=events.filter(e=>!selected || e.date===selected)
+      let heading=(selected || month)+' 일정',empty='해당 기간에 일정이 없습니다.'
+      find('[data-types]').hidden=view!=='left'
+      find('[data-clear-date]').hidden=!selected
+      if (view==='today') heading='당일 발생 · '+dateNow
+      if (view==='soon') {
+        const cfg=data.settings(state),lead=data.maxLead(cfg)
+        heading=!lead?'예정 일정':Object.keys(cfg.leads).length?'예정 · 일정별 사전 알림 기준':
+          '예정 · '+data.shift(dateNow,1)+' ~ '+data.shift(dateNow,lead)
+        if (!lead) empty='사전 알림이 꺼져 있습니다. 인사스케줄 설정에서 알림 일수를 지정하세요.'
+        agenda=data.upcoming(state,people,dateNow)
+        calendar=agenda.filter(e=>e.date.startsWith(month+'-'))
+      }
+      if (view==='left') {
+        const title=types.value, left=data.remainingView(events,title,selected,dateNow)
+        // 새로고침으로 해당 일정이 없어져도 다른 종류를 대신 표시하지 않는다.
+        if (title && !left.counts.has(title)) left.counts.set(title,0)
+        types.innerHTML='<option value="">전체 ('+left.total+'건)</option>'+[...left.counts].map(([t,n])=>
+          `<option value="${E(t)}">${E(t)} (${n}건)</option>`).join('')
+        types.value=title
+        calendar=left.calendar
+        agenda=left.agenda
+        heading=(selected || month)+' · '+(title || '남은 일정')
+        if (selected) empty='선택한 날짜에 해당하는 일정이 없습니다.'
+      }
+      find('[data-count]').textContent=month+' · '+summary(calendar)
       monthInput.value=month
       find('[data-prev]').disabled=month==='1900-01'
       find('[data-next]').disabled=month==='9999-12'
@@ -282,28 +310,10 @@ const hrSchedulePanel=(()=>{
       find('[data-calendar]').innerHTML=Array.from('일월화수목금토',s=>`<b>${s}</b>`).join('')+
         '<span></span>'.repeat(offset)+Array.from({length:days},(_,i)=>{
           const date=month+'-'+String(i+1).padStart(2,'0')
-          const n=events.filter(e=>e.date===date).length
+          const n=calendar.filter(e=>e.date===date).length
           return `<button type="button" data-date="${date}" aria-label="${date} 일정 ${n}종"
             aria-pressed="${date===selected}" ${date===dateNow?'aria-current="date"':''}>${i+1}${n?'<i></i>':''}</button>`
         }).join('')
-      let agenda=events.filter(e=>!selected || e.date===selected),heading=(selected || month)+' 일정'
-      find('[data-types]').hidden=view!=='left'
-      let empty='해당 기간에 일정이 없습니다.'
-      if (view==='today') heading='당일 발생 · '+dateNow
-      if (view==='soon') {
-        const {lead}=data.settings(state)
-        heading=lead?'예정 · '+data.shift(dateNow,1)+' ~ '+data.shift(dateNow,lead):'예정 일정'
-        if (!lead) empty='사전 알림이 꺼져 있습니다. 인사스케줄 설정에서 알림 일수를 지정하세요.'
-        agenda=data.upcoming(state,people,dateNow)
-      }
-      if (view==='left') {
-        const prior=types.value, left=data.remaining(events,'',dateNow)
-        const titles=[...new Set(left.map(e=>e.title))]
-        types.innerHTML='<option value="">전체</option>'+titles.map(t=>`<option>${E(t)}</option>`).join('')
-        if (titles.includes(prior)) types.value=prior
-        agenda=types.value?data.remaining(left,types.value,dateNow):left
-        heading=month+' 남은 일정'
-      }
       find('[data-agenda]').innerHTML=`<h3>${heading} · ${summary(agenda)}</h3>`+
         (agenda.map((e,i)=>`<button type="button" data-event="${i}"><time>${e.date.slice(5)}</time>
           <strong>${e.title}</strong><span>${e.codes.size}명　›</span></button>`).join('') || '<p>'+empty+'</p>')
@@ -339,7 +349,7 @@ const hrSchedulePanel=(()=>{
       types.value=''
       draw()
     }
-    types.onchange=draw
+    types.onchange=find('[data-clear-date]').onclick=()=>{selected='';draw()}
     find('[data-refresh]').onclick=()=>{
       const status=find('[data-status]')
       if (dirty) {status.textContent='편집 중인 내용을 저장하거나 취소한 뒤 새로고침하세요.';return}
@@ -358,7 +368,10 @@ const hrSchedulePanel=(()=>{
     for (const b of form.querySelectorAll('[data-day]')) b.onclick=()=>go(data.shift(today(),+b.dataset.day))
     find('[data-calendar]').onclick=e=>{
       const b=e.target.closest('[data-date]')
-      if (b) go(b.dataset.date)
+      if (!b) return
+      if (view!=='left') return go(b.dataset.date)
+      selected=selected===b.dataset.date?'':b.dataset.date
+      draw()
     }
     find('[data-config]').onclick=()=>{
       if (dirty) {find('[role=alert]').textContent='편집 중인 내용을 저장하거나 취소한 뒤 설정하세요.';return}
@@ -372,8 +385,13 @@ const hrSchedulePanel=(()=>{
     const sites=hrRegistrationData.options(snapshot.state,'사업장')
     const checked=flag=>flag?'checked':''
     const form=hrRegistrationDialogs.dialog('인사스케줄 설정',`<div class="hrs-settings">
-      <label>예정 일정 사전 알림
-        <input name="lead" type="number" value="${E(cfg.lead)}" min="0" max="31" required>일 전부터 (0일은 끔)</label>
+      <div class="hrs-lead-head"><strong>예정 일정 사전 알림</strong>
+        <label>공통 <input name="lead" aria-label="공통 사전 알림 일수" type="number" value="${E(cfg.lead)}" min="0" max="31" required>일 전</label>
+        <button type="button" data-reset-leads>공통값으로 초기화</button></div>
+      <div class="hrs-leads">${data.titles.map(t=>`<label>${t}
+        <input type="number" min="0" max="31" data-lead="${t}" value="${E(cfg.leads[t]??'')}"
+          aria-label="${t} 사전 알림 일수">일</label>`).join('')}</div>
+      <p>일정별로 0~31일을 입력하세요. 빈칸은 공통 일수를 따르고 0일은 해당 일정의 사전 알림만 끕니다.</p>
       <h3>가족수당 자동 해제</h3>
       <label class="hrs-auto"><input type="checkbox" name="enabled" ${checked(cfg.enabled)}>가상 가족수당 자동 해제 사용</label>
       <div class="hrs-pair">
@@ -385,6 +403,10 @@ const hrSchedulePanel=(()=>{
       <div class="hrs-pair">
         <label>해제 기준일<select name="basis">${options(data.bases,cfg.basis,false)}</select></label>
         <label>실행 시각<input name="time" type="time" value="${E(cfg.time)}" required></label>
+      </div>
+      <div data-monthly hidden>
+        <label>매월 <input name="day" type="number" min="1" max="31" required aria-label="가족수당 해제 지정일" value="${E(cfg.day)}">일</label>
+        <p>기준 나이에 도달한 날부터 처음 오는 지정일에 해제합니다. 지정일이 없는 달은 말일에 처리합니다.</p>
       </div>
       <fieldset class="hr-check-options"><legend>적용 사업장</legend>
         <label><input type="checkbox" name="allSites" ${checked(!cfg.sites.length)}>전체 사업장</label>
@@ -399,16 +421,25 @@ const hrSchedulePanel=(()=>{
         sync('인사스케줄 설정을 저장했습니다.'+(n && rule.notify?' 가족수당 '+n+'건 해제':''))
       },'설정 저장')
     const fields=form.elements, boxes=[...form.querySelectorAll('[name=site]')]
+    const leads=[...form.querySelectorAll('[data-lead]')]
+    form.querySelector('[data-reset-leads]').onclick=()=>{
+      for (const input of leads) input.value=''
+      preview()
+    }
     function read() {
       const chosen=fields.allSites.checked?[]:boxes.filter(b=>b.checked).map(b=>b.value)
       if (!fields.allSites.checked && !chosen.length) throw Error('적용 사업장을 선택하세요.')
       const uniform=fields.mode.value==='전체'
       const ages=uniform?cfg.ages:Object.fromEntries(data.relations().map(k=>[k,fields[k].value]))
       return data.policy(fields.enabled.checked,ages,{mode:fields.mode.value,age:uniform?fields.age.value:cfg.age,
+        leads:Object.fromEntries(leads.filter(el=>el.value!=='').map(el=>[el.dataset.lead,el.value])),
+        day:fields.day.disabled?cfg.day:fields.day.value,
         basis:fields.basis.value,sites:chosen,time:fields.time.value,notify:fields.notify.checked,lead:fields.lead.value})
     }
     function preview() {
       const el=form.querySelector('[data-preview]'), uniform=fields.mode.value==='전체'
+      for (const input of leads) input.placeholder=fields.lead.value
+      form.querySelector('[data-monthly]').hidden=fields.day.disabled=fields.basis.value!=='매월 지정일'
       form.querySelector('[data-uniform]').hidden=fields.age.disabled=!uniform
       form.querySelector('.hrs-ages').hidden=uniform
       for (const k of data.relations()) fields[k].disabled=uniform

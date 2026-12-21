@@ -260,3 +260,32 @@ test('기존 다중 계약과 잘못된 날짜는 자동 이관하지 않고 기
     reg.save(snap,draft)`)
   assert.equal(run("first().계약종료일"),'2022-01-01')
 })
+
+test('발신자 미지정은 사용 설정자를 저장하고 예약 실행 시 설정자의 이름으로 표시한다',()=>{
+  const run=setup()
+  run(`v.configure(snap,{...dbv().settings,enabled:true,sender:'',enabledBy:0})
+    const saved=v.read(),cfg=saved.state.validation.settings`)
+  assert.equal(run('cfg.sender'),'')
+  assert.equal(run('cfg.enabledBy===reg.admin'),true)
+  run("cfg.since='2000-01-01';v.run(saved)")
+  assert.equal(run("saved.state.validation.rounds[0].delivery.sender===reg.admin"),true)
+  assert.equal(run("saved.state.validation.settings.sender"),'')
+})
+
+test('명시한 0번 발신자와 이전 설정을 보존하고 수신자 누락과 잘못된 사원을 거절한다',()=>{
+  const run=setup()
+  run(`const configure=(sender,receivers=[0])=>v.configure(snap,{...dbv().settings,enabled:true,sender,receivers})
+    configure(0)
+    delete dbv().settings.enabledBy
+    dbv().settings.since='2000-01-01'
+    v.run(snap)
+    const originalRaw=snap.raw`)
+  assert.equal(run('latest().delivery.sender'),0)
+  assert.throws(()=>run("configure('',[])"),/수신자/)
+  assert.throws(()=>run("configure(999)"),/발신자/)
+  assert.throws(()=>run("configure('',[999])"),/수신자/)
+  assert.equal(run('reg.read().raw===originalRaw'),true)
+  run("configure('');start({targets:['hr']})")
+  assert.equal(run('latest().delivery.sender===reg.admin'),true)
+  assert.equal(run('dbv().rounds[1].delivery.sender'),0)
+})

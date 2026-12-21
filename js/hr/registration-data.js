@@ -245,9 +245,10 @@ const hrScheduleData=(()=>{
     const value=year+date.slice(4)
     return reg.validDate(value)?value:date.endsWith('-02-29')?year+'-02-28':undefined
   }
-  const bases=['생일 당일','생일이 속한 달 말일','다음 달 1일']
+  const titles=['생일','입사기념일','입사','퇴사','계약 종료','수습 종료','휴직 시작','휴직 종료','가족수당 기준일']
+  const bases=['생일 당일','생일이 속한 달 말일','다음 달 1일','매월 지정일']
   const settings=state=>({
-    enabled:false,ages:{},mode:'관계별',age:'',basis:bases[0],sites:[],time:'00:00',notify:true,lead:7,
+    enabled:false,ages:{},mode:'관계별',age:'',basis:bases[0],day:1,sites:[],time:'00:00',notify:true,lead:7,leads:{},
     ...state.schedule
   })
   function cutoff(row,cfg) {
@@ -257,6 +258,13 @@ const hrScheduleData=(()=>{
     const birthday=anniversary(row.생년월일,+row.생년월일.slice(0,4)+age)
     if (!birthday || !cfg.basis || cfg.basis===bases[0]) return birthday
     const [y,m]=birthday.split('-').map(Number)
+    if (cfg.basis==='매월 지정일') {
+      // 만 나이에 도달하기 전에는 해제하지 않는다. 짧은 달은 그 달의 말일에 처리한다.
+      if (!Number.isInteger(cfg.day) || cfg.day<1 || cfg.day>31) return
+      const at=month=>iso(new Date(Date.UTC(y,month-1,Math.min(cfg.day,new Date(Date.UTC(y,month,0)).getUTCDate()))))
+      const current=at(m)
+      return current>=birthday?current:at(m+1)
+    }
     return iso(new Date(Date.UTC(y,m,cfg.basis===bases[1]?0:1)))
   }
   const inScope=(p,cfg)=>!cfg.sites?.length || cfg.sites.includes(p.사업장)
@@ -301,27 +309,47 @@ const hrScheduleData=(()=>{
     return [...grouped.values()].sort((a,b)=>a.date.localeCompare(b.date) || a.title.localeCompare(b.title,'ko'))
   }
   const count=items=>new Set(items.flatMap(e=>[...e.codes])).size
+  function leadFor(cfg,title) {
+    const lead=cfg.leads?.[title]??cfg.lead
+    return Number.isInteger(lead) && lead>=0 && lead<=31?lead:0
+  }
+  const maxLead=cfg=>Math.max(...titles.map(t=>leadFor(cfg,t)))
   // 사전 알림 기간은 오늘을 제외하고 월·연도 경계를 넘어간다.
   function upcoming(state,people,date=today()) {
     requireAdmin()
-    const {lead}=settings(state)
-    if (!Number.isInteger(lead) || lead<1 || lead>31) return []
+    const cfg=settings(state),lead=maxLead(cfg)
+    if (!lead) return []
     const end=shift(date,lead), result=[]
     for (let first=date.slice(0,7)+'-01';first<=end;first=shift(first,31).slice(0,7)+'-01') {
       for (const e of events(state,first.slice(0,7),people))
-        if (date<e.date && e.date<=end) result.push(e)
+        if (date<e.date && e.date<=shift(date,leadFor(cfg,e.title))) result.push(e)
     }
     return result
   }
   function remaining(items,title,date=today()) {
     return items.filter(e=>e.date>date && (!title || e.title===title))
   }
+  // 종류별 건수는 남은 월 전체 기준이다. 선택일은 달력 표시를 유지하고 목록만 좁힌다.
+  function remainingView(items,title,selected,date=today()) {
+    const left=remaining(items,'',date),counts=new Map()
+    for (const e of left) counts.set(e.title,(counts.get(e.title) || 0)+1)
+    const calendar=title?left.filter(e=>e.title===title):left
+    return {counts,total:left.length,calendar,agenda:selected?calendar.filter(e=>e.date===selected):calendar}
+  }
   function policy(enabled,values,options={}) {
     const cfg=settings({schedule:options})
     if (!['전체','관계별'].includes(cfg.mode) || !bases.includes(cfg.basis)) throw Error('나이 구분과 해제 기준일을 확인하세요.')
     if (!Array.isArray(cfg.sites) || cfg.sites.some(k=>typeof k!=='string' || !k.trim())) throw Error('적용 사업장을 확인하세요.')
     if (typeof cfg.time!=='string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(cfg.time)) throw Error('실행 시각을 확인하세요.')
-    if (!/^([0-9]|[12]\d|3[01])$/.test(cfg.lead)) throw Error('사전 알림은 0~31일로 입력하세요.')
+    const validLead=n=>['number','string'].includes(typeof n) && /^([0-9]|[12]\d|3[01])$/.test(n)
+    if (!validLead(cfg.lead)) throw Error('사전 알림은 0~31일로 입력하세요.')
+    if (!cfg.leads || typeof cfg.leads!=='object' || Array.isArray(cfg.leads)) throw Error('일정별 사전 알림을 확인하세요.')
+    const leads={}
+    for (const [title,n] of Object.entries(cfg.leads)) {
+      if (!titles.includes(title) || !validLead(n)) throw Error('일정별 사전 알림은 0~31일로 입력하세요.')
+      leads[title]=Number(n)
+    }
+    if (!validLead(cfg.day) || +cfg.day===0) throw Error('매월 지정일은 1~31일로 입력하세요.')
     function parseAge(input,label) {
       const value=String(input??'').trim()
       if (!value) return ''
@@ -336,8 +364,8 @@ const hrScheduleData=(()=>{
     const age=parseAge(cfg.age,'전체')
     if (enabled && (cfg.mode==='전체'?!age:!Object.keys(ages).length))
       throw Error(cfg.mode==='전체'?'전체 기준 나이를 지정하세요.':'자동 해제할 관계와 기준 나이를 하나 이상 지정하세요.')
-    return {enabled:enabled===true,ages,age,mode:cfg.mode,basis:cfg.basis,sites:[...new Set(cfg.sites)],
-      time:cfg.time,notify:cfg.notify===true,lead:Number(cfg.lead)}
+    return {enabled:enabled===true,ages,age,mode:cfg.mode,basis:cfg.basis,day:Number(cfg.day),sites:[...new Set(cfg.sites)],
+      time:cfg.time,notify:cfg.notify===true,lead:Number(cfg.lead),leads}
   }
   function eligible(state,cfg,date=today()) {
     requireAdmin()
@@ -385,5 +413,5 @@ const hrScheduleData=(()=>{
     reg.write(snapshot,next)
     return targets.length
   }
-  return {events,shift,count,upcoming,remaining,settings,relations,bases,policy,eligible,ready,apply}
+  return {events,shift,count,upcoming,remaining,remainingView,settings,relations,bases,titles,maxLead,policy,eligible,ready,apply}
 })()

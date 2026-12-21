@@ -99,6 +99,10 @@ dialog:has(>.hr-reg-dialog){width:min(645px,95vw);max-height:90dvh;padding:18px}
 .hr-check-options legend{font-weight:600;padding:0 4px}
 .hr-check-options label:has([data-all]){grid-column:1/-1;border-bottom:1px solid #e0e8f0;padding-bottom:6px}
 .hr-tour-omit{cursor:pointer;font-weight:600;color:#155eae}
+.hr-tour .hr-tour-overview{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px;background:#eef6ff;border-radius:6px;margin-bottom:16px}
+.hr-tour-overview>div{flex:1 1 190px}
+.hr-tour-overview strong,.hr-tour .hr-tour-work{font-size:14px;color:#164574}
+.hr-tour .hr-tour-overview p,.hr-tour .hr-tour-work{margin:4px 0}
 .hr-tour header,.hr-tour footer,.hr-tour label,.hr-tour-list>div{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .hr-tour header strong,.hr-tour footer [data-skip]{margin-right:auto}
 .hr-tour button{cursor:pointer;background:#fff;border:1px solid #ccd8e4;border-radius:5px;color:#234c77;padding:6px 10px}
@@ -156,6 +160,15 @@ dialog:has(.hrs){width:min(410px,96vw);margin:0 0 0 auto;height:100dvh;max-heigh
 .hrs [data-agenda] time{margin-right:8px;color:#45647e}
 .hrs [data-agenda] span{margin-left:auto;color:#175ba3}
 .hrs [data-agenda] p{text-align:center;padding:20px}
+.hrs [data-types]:not([hidden]),.hrs-lead-head,.hrs-settings [data-monthly]:not([hidden]){display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.hrs [data-types] label,.hrs-settings [data-monthly] p{flex:1 1 180px}
+.hrs [data-types] button,.hrs-lead-head button{font-size:12px}
+.hrs-lead-head strong{margin-right:auto;color:#164574}
+.hrs-leads{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:6px 14px;background:#f4f8fc;padding:10px;border-radius:6px}
+.hrs-leads label{justify-content:space-between;gap:4px}
+.hrs-leads label input,.hrs-settings [name=day]{max-width:62px;min-width:0}
+.hrs-leads label input{margin-left:auto;text-align:right}
+.hrs-settings [data-monthly]{background:#eff5fa;padding:8px 12px;border-radius:6px}
 .hrs-ages{display:grid;grid-template-columns:repeat(auto-fit,minmax(162px,1fr));gap:12px}
 .hrs-ages label{justify-content:flex-end}
 .hrs-ages label input{max-width:82px}

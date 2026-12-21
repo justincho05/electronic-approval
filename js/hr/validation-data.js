@@ -101,7 +101,7 @@ const hrValidationData=(()=>{
   const byId=id=>rules.find(r=>r.id===id)
   const contractModes={follow:'자동오류수정 따름',create:'첫 계약 자동 생성',check:'검증만'}
   const defaults=()=>({enabled:false,cycle:'매일',weekday:1,day:1,auto:false,contractMode:'follow',notice:['완료'],message:['완료'],
-    content:'인사데이터검증이 완료되었습니다. 오류내역을 확인하세요.',sender:me,receivers:[me],since:today()})
+    content:'인사데이터검증이 완료되었습니다. 오류내역을 확인하세요.',sender:'',receivers:[me],since:today()})
   function examples() {
     const sample=(사원코드,사원명,사업장)=>({사원코드,사원명,사업장,사원시퀀스:사원코드,내외국인여부:'내국인',
       주민등록번호:'예시 '+사원코드,거주자구분:'거주자',성별:'남성',직종:'생산직',급여형태:'일급'})
@@ -190,8 +190,15 @@ const hrValidationData=(()=>{
   }
   function configure(snap,settings) {
     if (!Object.hasOwn(contractModes,settings.contractMode??'follow')) throw Error('계약 이관 방법을 확인하세요.')
-    if (settings.enabled && (!settings.receivers.length || !users[settings.sender])) throw Error('발신자와 수신자를 선택하세요.')
-    transaction(snap,(s,v)=>{v.settings={...settings,since:today()}})
+    const sender=settings.sender??''
+    if (sender!=='' && !ids.includes(sender)) throw Error('발신자를 확인하세요.')
+    if (settings.enabled && (!Array.isArray(settings.receivers) || !settings.receivers.length ||
+        settings.receivers.some(i=>!ids.includes(i)))) throw Error('수신자를 선택하세요.')
+    transaction(snap,(s,v)=>{
+      const prior=v.settings
+      const enabledBy=prior.enabled && ids.includes(prior.enabledBy)?prior.enabledBy:me
+      v.settings={...settings,sender,enabledBy,since:today()}
+    })
   }
   function exclude(snap,ids) {
     transaction(snap,(s,v)=>{v.excluded=[...ids]})
@@ -232,7 +239,8 @@ const hrValidationData=(()=>{
         round.contractMigration={mode,excluded:!migration,count:migration?.done.length || 0}
       }
       const send=types=>types?.includes('완료') || (issues>0 && types?.includes('오류'))
-      round.delivery={sender:config.sender??me,receivers:config.receivers || [me],notice:!!send(config.notice),
+      const sender=config.sender==null || config.sender===''?(scheduled?config.enabledBy??me:me):config.sender
+      round.delivery={sender,receivers:config.receivers || [me],notice:!!send(config.notice),
         message:send(config.message)?config.content || defaults().content:'',issues}
       round.finished=now()
       v.rounds.unshift(round)

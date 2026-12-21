@@ -290,3 +290,93 @@ test('잘못된 사업장·나이·실행 시각·사전 알림 값은 저장하
     assert.throws(()=>run('attempt('+JSON.stringify(extra)+')'),/기준|사업장|일로|시각/)
   assert.equal(run('data.read().raw'),null)
 })
+
+test('일정별 사전 알림은 공통 일수를 상속하고 개별 0일과 연말·월말 경계를 구별한다',()=>{
+  const run=setup()
+  run(`me=data.admin
+    const cal=hrScheduleData
+    row.입사일='2024-06-01'
+    row.생년월일='2000-01-02'
+    row.계약=[{종료일:'2027-01-14'},{종료일:'2027-01-15'}]
+    row.휴직=[{시작일:'2027-01-01',종료일:'2027-01-03'}]
+    row.수습=[{종료일:'2027-01-31'},{종료일:'2027-03-03'}]
+    const saveLeads=(lead,leads)=>cal.apply(snap,{enabled:false,lead,leads})
+    const upcoming=(date='2026-12-31')=>cal.upcoming(data.read().state,[row],date).map(e=>e.title).join()
+    saveLeads(3,{생일:1,'계약 종료':'14','휴직 시작':0,'수습 종료':31})`)
+  assert.equal(run('upcoming()'),'휴직 종료,계약 종료,수습 종료')
+  assert.equal(run("upcoming('2027-01-01')"),'생일,휴직 종료,계약 종료,계약 종료,수습 종료')
+  assert.equal(run("upcoming('2027-01-31')"),'수습 종료')
+  assert.equal(run("saveLeads(0,{생일:2});upcoming()"),'생일')
+  assert.equal(run("saveLeads(2,{});upcoming()"),'휴직 시작,생일')
+  assert.equal(run('cal.maxLead(cal.policy(false,{},{lead:31,leads:Object.fromEntries(cal.titles.map(t=>[t,0]))}))'),0)
+  assert.equal(run('cal.titles.length'),9)
+})
+
+test('잘못된 개별 알림과 매월 지정일은 저장을 중단하고 이전 설정과 가족 내역을 유지한다',()=>{
+  const run=setup()
+  run(`me=data.admin
+    const cal=hrScheduleData
+    const save=patch=>cal.apply(snap,{enabled:true,ages:{자녀:21},...patch})
+    save({lead:5})
+    const initialSchedule=snap.raw`)
+  for (const leads of [{생일:-1},{생일:32},{퇴사:1.5},{입사:''},{없는일정:1},[],null])
+    assert.throws(()=>run('save({leads:'+JSON.stringify(leads)+'})'),/사전 알림/)
+  for (const day of [0,-1,32,1.5,'',null,'일'])
+    assert.throws(()=>run("save({basis:'매월 지정일',day:"+JSON.stringify(day)+"})"),/지정일/)
+  assert.equal(run('data.read().raw===initialSchedule && snap.raw===initialSchedule'),true)
+})
+
+test('남은 월간 일정에서 같은 종류 필터를 달력과 목록에 적용하고 날짜만 토글한다',()=>{
+  const run=setup()
+  run(`me=data.admin
+    const cal=hrScheduleData
+    const s=snap.state
+    row.입사일='2024-12-25'
+    row.생년월일='1990-12-24'
+    row.휴직=[{시작일:'2026-12-21',종료일:'2026-12-24'}]
+    const items=cal.events(s,'2026-12',[row])
+    const left=(title,day)=>cal.remainingView(items,title,day,'2026-12-21')`)
+  assert.equal(run("left('').calendar.length"),3)
+  assert.equal(run("left('생일').counts.get('입사기념일')"),1)
+  assert.equal(run("left('생일').counts.has('휴직 시작')"),false)
+  assert.equal(run("left('생일','2026-12-25').calendar.map(e=>e.title).join()"),'생일')
+  assert.equal(run("left('생일','2026-12-25').agenda.length"),0)
+  assert.equal(run("left('생일','2026-12-24').agenda.map(e=>e.title).join()"),'생일')
+  assert.equal(run("left('','2026-12-24').agenda.length"),2)
+  assert.equal(run("left('수습 종료').agenda.length"),0)
+})
+
+test('가족수당은 나이 도달일 이후 첫 지정일에 해제하고 해당 일자가 없으면 말일을 쓴다',()=>{
+  const run=setup()
+  run(`me=data.admin
+    const cal=hrScheduleData,s=snap.state,p=s.rows[0],c=hrCardData.get(s,p)
+    s.cards={byCode:{DEMO001:c}}
+    const due=(birth,day)=>{
+      c.rows.가족=[{관계:'자녀',생년월일:birth,수당여부:'여'}]
+      const cfg=cal.policy(true,{자녀:20},{basis:'매월 지정일',day})
+      return cal.eligible(s,cfg,'2031-01-01').targets[0].due
+    }`)
+  assert.equal(run("due('2006-05-04',5)"),'2026-05-05')
+  assert.equal(run("due('2006-05-05','5')"),'2026-05-05')
+  assert.equal(run("due('2006-05-06',5)"),'2026-06-05')
+  assert.equal(run("due('2006-12-30',5)"),'2027-01-05')
+  assert.equal(run("due('2006-02-14',31)"),'2026-02-28')
+  assert.equal(run("due('2008-02-29',31)"),'2028-02-29')
+  assert.equal(run("due('2006-01-31',30)"),'2026-02-28')
+})
+
+test('지정일 설정 저장 후 일정과 해제 시각이 같고 재실행 때 중복 처리하지 않는다',()=>{
+  const run=setup()
+  run(`me=data.admin
+    const cal=hrScheduleData,s=snap.state,c=hrCardData.get(s,s.rows[0])
+    c.rows.가족=[{관계:'자녀',생년월일:'2005-12-25',수당여부:'여'}]
+    s.cards={byCode:{DEMO001:c}}
+    const cfg=cal.policy(true,{자녀:21},{basis:'매월 지정일',day:'5',time:'10:15',lead:0,leads:{'가족수당 기준일':7}})
+    const tick=(time,rule)=>cal.apply(snap,rule,time)`)
+  assert.equal(run("tick('2026-12-31 12:00:00',cfg)"),0)
+  assert.equal(run("cal.upcoming(data.read().state,snap.state.rows,'2026-12-31').map(e=>e.date).join()"),'2027-01-05')
+  assert.equal(run("tick('2027-01-05 10:14:59')"),0)
+  assert.equal(run("tick('2027-01-05 10:15:00')"),1)
+  assert.equal(run("tick('2027-01-05 10:16:00')"),0)
+  assert.equal(run("data.read().state.logs.length"),1)
+})

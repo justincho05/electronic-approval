@@ -23,6 +23,17 @@ const hrTutorial=(()=>{
     ['[data-tool="preview"]','출력 미리보기','사원 목록에서 대상을 체크하고 인쇄를 눌러 설정한 출력 순서를 확인하세요.'],
     ['[data-tool="codes"]','기초코드 등록','관리내역의 사용 여부를 정하고 코드 추가에서 분류와 새 코드명을 입력하세요. 사용을 해제해도 기존 기록은 보존됩니다.']
   ]
+  // 메뉴의 구성과 기본 동선은 세부 업무 시나리오 선택과 독립적으로 재생한다.
+  const overview=record=>[
+    ['.hr-reg-bar',record?'인사기록카드 메뉴':'인사정보등록 메뉴',record?
+      '사원의 이력을 관리하고 인사기록카드를 인쇄합니다. 상단 기능모음에서 화면 구성과 출력 항목을 정할 수 있습니다.':
+      '사원 정보를 등록하고 관리합니다. 상단에서 입사처리와 기초코드설정을 열고 기능모음에서 입력 오류를 확인할 수 있습니다.'],
+    ['.hr-filters','조회 범위 정하기','사업장이나 부서를 선택한 뒤 돋보기를 누르세요. 상세 검색에서 추가 조건을 고를 수 있습니다.'],
+    ['.hr-list','대상 사원 선택','사원 이름을 누르면 오른쪽에 해당 사원의 정보가 열립니다. 여러 사원을 처리할 때는 체크박스를 선택하세요.'],
+    ['.hr-result .hr-tabs','정보 확인과 저장',record?
+      '인적사항과 추가정보에서 편집한 뒤 카드의 저장을 누르세요. 조회사항에서는 발령·교육·퇴직정산을 확인합니다.':
+      '인적정보·재직정보·급여정보·근태정보를 탭별로 확인하고 변경을 마치면 저장을 누르세요.']
+  ]
   const steps=record=>[...common,...(record?card:registration)]
   const plan=(record,selection,skipCommon=false)=>steps(record).map((_,i)=>i)
     .filter(i=>(!skipCommon || i>=common.length) && (!selection || selection.includes(i)))
@@ -39,12 +50,17 @@ const hrTutorial=(()=>{
     launch.textContent='튜토리얼'
     bar.querySelector('span').after(launch)
     const scenarios=steps(record)
-    function open() {
+    function open(automatic=false) {
       const guide=document.createElement('dialog')
       guide.className='hr-tour'
       guide.setAttribute('aria-label',title+' 튜토리얼')
       guide.innerHTML=`<header><strong>${title} 튜토리얼</strong><button type="button" aria-label="닫기">×</button></header>
         <div data-menu>
+          <div class="hr-tour-overview">
+            <div><strong>메뉴 안내</strong><p>화면 구성부터 사원 선택과 저장까지 순서대로 안내합니다.</p></div>
+            <button type="button" class="primary" data-overview>메뉴 튜토리얼 ${automatic?'시작':'다시보기'}</button>
+          </div>
+          <h2 class="hr-tour-work">업무 시나리오</h2>
           <p>전체 순서대로 보거나 필요한 항목을 선택하세요. 오른쪽 화살표를 누르면 한 항목만 볼 수 있습니다.</p>
           <label class="hr-tour-omit"><input type="checkbox" data-omit>공통 안내 건너뛰기</label>
           <div class="hr-tour-list">${scenarios.map(([,name],i)=>`
@@ -66,7 +82,7 @@ const hrTutorial=(()=>{
       const menu=find('[data-menu]'),play=find('[data-play]'),next=find('[data-next]'),skip=find('[data-skip]')
       const before=window.scrollY
       const omit=find('[data-omit]')
-      let target,order,index,full
+      let target,order,index,full,intro=false
       function close(permanent=false) {
         try {localStorage.setItem(key,dismissal(localStorage.getItem(key),permanent,today()))}
         catch {toast('튜토리얼 설정을 저장할 수 없습니다.')}
@@ -78,29 +94,30 @@ const hrTutorial=(()=>{
         guide.classList.add('hr-tour-menu')
         menu.hidden=false
         play.hidden=true
-        find('[data-all]').focus({preventScroll:true})
+        find(intro?'[data-overview]':'[data-all]').focus({preventScroll:true})
       }
       function show(i) {
         if (i<0) return
         if (i>=order.length) return close(full)
         index=i
-        const step=order[i], [selector,heading,description]=scenarios[step]
+        const step=order[i], [selector,heading,description]=step
         target?.classList.remove('hr-tour-focus')
         target=root.querySelector(selector) || root.querySelector('.hr-result')
         target.classList.add('hr-tour-focus')
         target.scrollIntoView({block:'nearest',inline:'nearest'})
         guide.classList.toggle('hr-tour-top',target.getBoundingClientRect().top>window.innerHeight/2)
-        find('section').innerHTML=`<small>${step<common.length?'공통 안내':title} · ${i+1} / ${order.length}</small>
+        find('section').innerHTML=`<small>${intro?'메뉴 안내':common.includes(step)?'공통 안내':title} · ${i+1} / ${order.length}</small>
           <h2>${heading}</h2><p>${description}</p>`
         find('[data-prev]').disabled=!i
-        skip.hidden=step>=common.length || order.at(-1)<common.length
+        skip.hidden=intro || !common.includes(step) || common.includes(order.at(-1))
         next.textContent=i===order.length-1?'완료':'다음'
         next.focus({preventScroll:true})
       }
-      function start(selection) {
-        order=plan(record,selection,omit.checked)
+      function start(selection,menuOnly=false) {
+        intro=menuOnly
+        order=intro?overview(record):plan(record,selection,omit.checked).map(i=>scenarios[i])
         if (!order.length) return
-        full=order.length===plan(record,null,omit.checked).length
+        full=intro || order.length===plan(record,null,omit.checked).length
         guide.classList.remove('hr-tour-menu')
         menu.hidden=true
         play.hidden=false
@@ -114,6 +131,7 @@ const hrTutorial=(()=>{
         find('[data-selected]').disabled=!picked().length
       }
       for (const b of menu.querySelectorAll('[data-one]')) b.onclick=()=>start([+b.dataset.one])
+      find('[data-overview]').onclick=()=>start(null,true)
       find('[data-selected]').onclick=()=>start(picked())
       find('[data-all]').onclick=()=>start()
       find('[data-list]').onclick=list
@@ -121,7 +139,7 @@ const hrTutorial=(()=>{
       find('[data-hide]').onclick=()=>close(true)
       find('header button').onclick=()=>close()
       guide.oncancel=e=>{e.preventDefault();close()}
-      skip.onclick=()=>show(order.findIndex(i=>i>=common.length))
+      skip.onclick=()=>show(order.findIndex(step=>!common.includes(step)))
       find('[data-prev]').onclick=()=>show(index-1)
       next.onclick=()=>show(index+1)
       guide.onkeydown=e=>{
@@ -141,8 +159,8 @@ const hrTutorial=(()=>{
       list()
       guide.showModal()
     }
-    launch.onclick=open
-    if (autoOpen && !modal.open && !hidden(localStorage.getItem(key),today())) open()
+    launch.onclick=()=>open()
+    if (autoOpen && !modal.open && !hidden(localStorage.getItem(key),today())) open(true)
   }
-  return {mount,steps,plan,hidden,dismissal}
+  return {mount,overview,steps,plan,hidden,dismissal}
 })()

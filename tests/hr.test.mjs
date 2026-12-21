@@ -121,3 +121,16 @@ test('튜토리얼을 닫거나 일부만 완료하면 당일만 숨기고 이�
   assert.equal(run("dismiss(null,true)"),'1')
   assert.equal(run("dismiss('1',false)"),'1')
 })
+
+test('메뉴 설명 다시보기는 두 메뉴에서 업무 시나리오 선택과 독립된 순서로 재생한다',()=>{
+  const run=load()
+  for (const record of [false,true]) {
+    const intro=run('hrTutorial.overview('+record+')')
+    assert.ok(intro.length>=3)
+    assert.match(intro.map(r=>r[1]).join(),record?/인사기록카드/:/인사정보등록/)
+    assert.match(intro.map(r=>r[0]).join(),/hr-list/)
+    assert.ok(intro.every(r=>r.length===3 && r.every(Boolean)))
+    assert.deepEqual([...run('hrTutorial.plan('+record+',[1,4],true)')],[4])
+    assert.ok(run('hrTutorial.steps('+record+').length')>intro.length)
+  }
+})
