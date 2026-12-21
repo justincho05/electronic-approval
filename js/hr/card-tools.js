@@ -78,9 +78,10 @@ const hrCardTools=(()=>{
     const {state}=snapshot
     const errors=people.flatMap(p=>data.inspect(p,data.get(state,p)))
     const canFix=errors.filter(e=>e.result)
-    const html=errors.map(({person,row,index,result})=>`<tr><td>${label(person)} · ${index+1}행</td>
+    const html=errors.map(({person,row,index,result,duplicateOf})=>`<tr><td>${label(person)} · ${index+1}행</td>
       <td>${E(row.직장명)}</td><td>${E(row.근무년한 || '—')} / ${E(row.경력인정기간 || '—')}</td>
-      <td>${result?E(result.근무년한+' / '+result.경력인정기간):'입·퇴사일 또는 인정률 확인 필요'}</td></tr>`).join('')
+      <td>${duplicateOf!=null?(duplicateOf+1)+'행과 중복 · 추가정보의 경력에서 확인하세요.':
+        result?E(result.근무년한+' / '+result.경력인정기간):'입·퇴사일 또는 인정률 확인 필요'}</td></tr>`).join('')
     dialog('오류검증 · 경력',`<p>대상 ${people.length}명 · 오류 ${errors.length}건 · 재계산 가능 ${canFix.length}건</p>
       ${html?`<table><thead><tr><th>사원</th><th>직장명</th><th>기존 근무 / 인정기간</th><th>재계산 근무 / 인정기간</th></tr></thead>
       <tbody>${html}</tbody></table>`:'<p>검증 대상 경력에서 오류가 발견되지 않았습니다.</p>'}`,

@@ -147,6 +147,25 @@ test('월별 일정은 같은 날 같은 종류의 사원을 한 번만 집계�
   assert.equal(run('data.read().raw'),null)
 })
 
+test('생일·입사기념일은 일정 당일의 재직 기간을 따르고 퇴사 후에도 과거 일정은 남는다',()=>{
+  const run=setup()
+  run(`me=data.admin
+    Object.assign(row,{입사일:'2024-01-16',생년월일:'2000-01-15',양음력:'양력'})
+    const titles=m=>hrScheduleData.events(snap.state,m,[row]).map(e=>e.title).join()`)
+  assert.equal(run("titles('2023-01')"),'')
+  assert.equal(run("titles('2024-01')"),'입사')
+  assert.equal(run("titles('2025-01')"),'생일,입사기념일')
+  run("row.퇴사일='2026-01-16';row.재직구분='퇴직'")
+  assert.equal(run("titles('2025-01')"),'생일,입사기념일')
+  assert.equal(run("titles('2026-01')"),'생일,퇴사')
+  assert.equal(run("titles('2027-01')"),'')
+  assert.equal(run("row.재직구분='재직';titles('2027-01')"),'')
+  assert.equal(run("row.생년월일='2000-01-16';titles('2024-01')"),'생일,입사')
+  assert.equal(run("titles('2026-01')"),'퇴사')
+  assert.equal(run("row.재직구분='퇴직';row.퇴사일='';titles('2025-01')"),'')
+  assert.equal(run('data.read().raw'),null)
+})
+
 test('가족수당은 직접 정한 관계별 만 나이만 적용하고 신청 중·퇴직·오류·미사용은 건너뛴다',()=>{
   const run=setup()
   run(`me=data.admin

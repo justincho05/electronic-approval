@@ -95,6 +95,152 @@ test('오류 수정은 재검증이 필요하고 대체대상자·중복 기간�
   assert.equal(run('pending().length'),0)
 })
 
+test('경력은 파일 안과 기존 카드의 동일 행만 차단하고 재검사 후 정상 행은 한 번 반영한다',()=>{
+  const run=setup()
+  run(`me=reg.admin
+    const career=(extra={})=>item('경력',{경력인정률:'100',근속기간포함:'포함',...extra})
+    u.stage(s,[career(),career({직장명:' 가상기업 ',입사일:'20200101',경력인정률:'100.0'})])`)
+  assert.match(run('checkAll()[0]?.error || ""'),/중복/)
+  assert.equal(run('pending().map(r=>r.status).join()'),'정상,오류')
+  assert.throws(()=>run('checkAll(true)'),/정상/)
+  assert.equal(run('getCard().rows.경력.length'),0)
+  run('u.remove(s,new Set([2]));checkAll();checkAll(true)')
+  assert.equal(run('d.tenureDays(getCard())'),731)
+  run(`u.stage(s,[career({경력인정률:''}),career({사원코드:'DEMO002'}),
+    career({직장명:'다른 회사'}),career({담당업무:'별도 직무'}),career({퇴사일:'2020-12-31'})])`)
+  assert.equal(run('checkAll().length'),1)
+  assert.match(run('pending()[0].error'),/중복/)
+  assert.equal(run('d.tenureDays(getCard())'),731)
+  assert.equal(run('s.state.logs.length'),1)
+  run(`me=0
+    const screen=reg.personalRequest()
+    screen.groups.경력.rows[0].values.담당업무='수정 업무'
+    reg.personalRequest(screen,{action:'submit',entries:hrRequestData.entries(screen)})
+    me=reg.admin
+    hrReviewData.decide(hrReviewData.read(),[[1,0]],'승인')`)
+  assert.equal(run('reg.read().state.cards.byCode.DEMO001.rows.경력[0].담당업무'),'수정 업무')
+})
+
+test('구버전의 중복 경력은 가산일을 한 번만 계산하고 선택한 원본의 변경만 승인한다',()=>{
+  const run=setup()
+  run(`me=reg.admin
+    u.stage(s,[item('경력',{근속기간포함:'포함',경력인정률:'100'})]);checkAll();checkAll(true)
+    const legacy=getCard()
+    legacy.rows.경력.push({...legacy.rows.경력[0],_uploadId:2})
+    reg.write(s,{...s.state,uploadSequence:2,cards:{byCode:{DEMO001:legacy}}})
+    const saved=s.raw`)
+  assert.equal(run('d.tenureDays(getCard())'),731)
+  assert.equal(run('d.inspect(employee(),getCard())[0].duplicateOf'),0)
+  assert.equal(run('reg.read().raw===saved'),true)
+  assert.throws(()=>run('const extra=getCard();extra.rows.경력.push({...extra.rows.경력[0]});saveCard(extra)'),/중복/)
+  run(`me=0
+    const screen=reg.personalRequest(), req=hrRequestData, rev=hrReviewData
+    screen.groups.경력.rows[1].values.담당업무='선택한 경력'
+    const submit=view=>reg.personalRequest(view,{action:'submit',entries:req.entries(view)})
+    const sent=submit(screen)
+    const linked=view=>view.groups.경력.rows.map(r=>r.links.length).join()`)
+  assert.equal(run('linked(sent)'),'0,1')
+  run(`me=reg.admin;rev.decide(rev.read(),[[1,0]],'반려','재확인')
+    me=0;const retry=reg.personalRequest()
+    retry.groups.경력.rows[1].values.담당업무='재신청한 경력'
+    const resent=submit(retry)`)
+  assert.equal(run('linked(resent)'),'0,1')
+  run(`me=reg.admin;rev.decide(rev.read(),[[2,0]],'승인')
+    const approvedCareers=reg.read().state.cards.byCode.DEMO001.rows.경력`)
+  assert.equal(run('approvedCareers.length'),2)
+  assert.equal(run('approvedCareers[0]._uploadId'),1)
+  assert.equal(run('approvedCareers[0].담당업무'),undefined)
+  assert.equal(run('approvedCareers[1].담당업무'),'재신청한 경력')
+  assert.equal(run('approvedCareers[1]._source'),'manual')
+})
+
+test('신청한 엑셀 경력이 사라지면 동일한 다른 원본으로 승인을 돌리지 않는다',()=>{
+  const run=setup()
+  run(`me=reg.admin
+    u.stage(s,[item('경력')]);checkAll();checkAll(true)
+    const legacy=getCard()
+    legacy.rows.경력.push({...legacy.rows.경력[0],_uploadId:2})
+    reg.write(s,{...s.state,uploadSequence:2,cards:{byCode:{DEMO001:legacy}}})
+    me=0
+    const screen=reg.personalRequest(),rev=hrReviewData
+    screen.groups.경력.rows[1].op='삭제'
+    reg.personalRequest(screen,{action:'submit',entries:hrRequestData.entries(screen)})
+    me=reg.admin
+    const other=rev.read(), c=d.get(other.state,employee())
+    c.rows.경력.pop()
+    d.commit(other,[{person:employee(),card:c}],'인사기록카드')`)
+  assert.throws(()=>run("rev.decide(rev.read(),[[1,0]],'승인')"),/원본/)
+  assert.equal(run('reg.read().state.cards.byCode.DEMO001.rows.경력[0]._uploadId'),1)
+  assert.equal(run('me=0;reg.personalRequest().groups.경력.rows[0].links.length'),0)
+})
+
+test('수기로 입력한 경력과 같은 엑셀 행은 계산 열과 출처가 달라도 중복으로 처리한다',()=>{
+  const run=setup()
+  run(`me=reg.admin
+    const c=getCard()
+    c.rows.경력.push({...samples.경력,근속기간포함:'미포함',근무년한:'과거 표기'})
+    saveCard(c)
+    u.stage(s,[item('경력')])`)
+  assert.match(run('checkAll()[0].error'),/중복/)
+  assert.equal(run('getCard().rows.경력[0].근무년한'),'과거 표기')
+  assert.equal(run('u.undo(s,["경력"],today())'),0)
+})
+
+test('경력과 인사발령은 검증 이후 같은 행이 저장되면 변환 시 묶음 전체를 보존한다',()=>{
+  for (const group of ['경력','인사발령']) {
+    const run=setup()
+    run(`me=reg.admin
+      const value=item('${group}')
+      u.stage(s,[value,item('가족'),value])
+      const first=new Set([1]),later=new Set([2,3])
+      u.check(s,first);u.check(s,later);u.check(s,first,true)`)
+    assert.match(run('u.check(s,later,true)[0]?.error || ""'),/중복/)
+    assert.equal(run('getCard().rows.가족.length'),0)
+    assert.equal(run('pending().map(r=>r.status).join()'),'정상,오류')
+    assert.equal(run('s.state.logs.length'),1)
+    assert.equal(run(`u.undo(s,['${group}'],today(),true)`),1)
+    assert.equal(run('checkAll().length'),0)
+    assert.equal(run('checkAll(true).length'),0)
+  }
+})
+
+test('발령호수 안에서 사원이나 발령 항목이 다른 행은 허용하고 동일 발령만 거부한다',()=>{
+  const run=setup()
+  run(`me=reg.admin
+    const order=(v={})=>item('인사발령',v)
+    u.stage(s,[order(),order({발령일자:'20250410',발령타입:'인사발령서'}),order({사원코드:'DEMO002'}),
+      order({발령항목:'직무변경'}),order({발령후정보:'다른 지사'}),order({발령호수:'가상-2'})])`)
+  assert.equal(run('checkAll().length'),1)
+  assert.match(run('pending()[1].error'),/중복/)
+  run('u.remove(s,new Set([2]));checkAll();checkAll(true)')
+  assert.equal(run('getCard().appointments.length'),4)
+  assert.equal(run('s.state.cards.byCode.DEMO002.appointments.length'),1)
+  run(`u.stage(s,[order(),order({발령자:'다른 담당자'})]);checkAll()`)
+  assert.match(run('pending()[0].error'),/중복/)
+  assert.match(run('pending()[1].error'),/발령호수/)
+  assert.equal(run('s.state.logs.length'),5)
+})
+
+test('고용목적코드는 정수의 앞자리 0만 보정하며 비표준 문자열은 원문을 남기고 차단한다',()=>{
+  const run=setup()
+  run(`me=reg.admin
+    const invalid=['3e0','3.0','0003','0x3','+03','-03','000','007','008','１','3 a']
+    u.stage(s,invalid.map(고용목적코드=>item('계약정보',{고용목적코드,고용목적:'육아휴직대체'})))`)
+  assert.equal(run("checkAll().length"),run('invalid.length'))
+  assert.equal(run('pending().every((r,i)=>r.values.고용목적코드===invalid[i] && r.error.includes("고용목적코드"))'),true)
+  run(`u.remove(s,allIds())
+    u.stage(s,[3,'03','003',''].map((고용목적코드,i)=>item('계약정보',{고용목적코드,고용목적:'육아휴직대체',
+      계약시작일:'2025-0'+(i+1)+'-01',계약종료일:'2025-0'+(i+1)+'-07'})))`)
+  assert.equal(run('checkAll().length'),0)
+  assert.equal(run('pending().every(r=>r.values.고용목적코드==="003")'),true)
+  run(`const id=pending()[0].id
+    u.edit(s,id,'고용목적코드','3e0')`)
+  assert.equal(run('pending()[0].values.고용목적'),'')
+  assert.match(run('checkAll()[0].error'),/고용목적코드/)
+  run(`u.edit(s,id,'고용목적코드','3');checkAll();checkAll(true)`)
+  assert.equal(run('employee().계약.length'),4)
+})
+
 test('날짜별 삭제는 직접 수정한 행, 이전 값과 수기 입력 내역을 보존한다',()=>{
   const run=setup()
   run(`me=reg.admin

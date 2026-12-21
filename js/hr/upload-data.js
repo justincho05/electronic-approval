@@ -7,6 +7,8 @@ const hrUploadData=(()=>{
   const records=['가족','학력','경력','자격면허','인사고과','출장','상벌관리','동호회','여권/비자','외국어',
     '저축','대출','보증보험','인보증','인사발령','추천','채용·거주','신체','보훈·병역']
   const purposes=['일반기간제',...reg.replacements,'프로젝트','단시간근로']
+  const purposeCodes=purposes.map((_,i)=>String(i+1).padStart(3,'0'))
+  const purposeFor=code=>purposes[purposeCodes.indexOf(code)]
   const special={
     인사정보:'직급 직책 직무 직종 근무지 근무조',
     계약정보:'계약시작일 계약종료일 고용목적코드 고용목적 대체대상자코드 대체대상자 대체사유코드 대체사유 종료사유코드 종료사유 전환일 비고',
@@ -23,7 +25,7 @@ const hrUploadData=(()=>{
   const choices=(state,g,k)=>{
     if (k==='사원코드' || k==='대체대상자코드') return state.rows.map(p=>p.사원코드)
     if (basics.includes(g)) return k==='사원명'?undefined:reg.options(state,k)
-    if (k==='고용목적코드') return purposes.map((_,i)=>'00'+(i+1))
+    if (k==='고용목적코드') return purposeCodes
     if (k==='고용목적') return purposes
     if (k==='연금구분') return ['DB','DC','IRP']
     if (k==='발령타입') return ['인사발령서','승진발령서']
@@ -50,9 +52,10 @@ const hrUploadData=(()=>{
     v.사원명 ||= people(state,v.사원코드)?.사원명 || ''
     if (g==='계약정보') {
       if (v.고용목적==='일반') v.고용목적='일반기간제'
-      if (v.고용목적코드) v.고용목적코드=v.고용목적코드.padStart(3,'0')
-      else if (purposes.includes(v.고용목적)) v.고용목적코드='00'+(purposes.indexOf(v.고용목적)+1)
-      v.고용목적 ||= purposes[Number(v.고용목적코드)-1] || ''
+      // 정수 셀에서 빠진 앞자리 0만 복구한다. 잘못된 입력은 오류 행에서 수정할 수 있게 남긴다.
+      if (/^\d{1,3}$/.test(v.고용목적코드)) v.고용목적코드=v.고용목적코드.padStart(3,'0')
+      if (!v.고용목적코드) v.고용목적코드=purposeCodes[purposes.indexOf(v.고용목적)] || ''
+      v.고용목적 ||= purposeFor(v.고용목적코드) || ''
       v.대체대상자 ||= people(state,v.대체대상자코드)?.사원명 || ''
     }
     if (g==='인사발령') v.발령타입 ||= v.발령항목.includes('승진')?'승진발령서':'인사발령서'
@@ -94,7 +97,7 @@ const hrUploadData=(()=>{
       requireValue(v.휴직사유,'휴직사유를 입력하세요.')
       return {시작일:v.휴직시작일,종료일:v.휴직종료일,휴직사유:v.휴직사유,비고:v.비고}
     }
-    const purpose=purposes[Number(v.고용목적코드)-1]
+    const purpose=purposeFor(v.고용목적코드)
     requireValue(purpose && purpose===v.고용목적,'고용목적코드(001~006)와 고용목적을 확인하세요.')
     if (reg.replacements.includes(purpose)) {
       const other=people(state,v.대체대상자코드)
@@ -122,6 +125,14 @@ const hrUploadData=(()=>{
     orders.set(v.발령호수,signature)
     return {발령호수:v.발령호수,발령일자:v.발령일자,제목:v.발령제목,발령종목:v.발령항목,발령내역:v.발령내역,
       발령전정보:v.발령전정보,발령후정보:v.발령후정보,발령자:v.발령자,발령타입:v.발령타입,적요:v.적요}
+  }
+  // 공통 발령 정보는 호수별로, 발령 내역과 경력은 사원별로 비교한다.
+  const appointmentKey=r=>JSON.stringify([r.발령호수,r.발령종목,r.발령내역,r.발령전정보 || '',r.발령후정보 || '',r.적요 || ''])
+  function checkUnique(seen,list,row,keyOf,group) {
+    if (!seen.has(list)) seen.set(list,new Set(list.map(keyOf)))
+    const keys=seen.get(list), key=keyOf(row)
+    requireValue(!keys.has(key),group+' 중복입니다. 같은 사원의 기존 기록과 업로드 목록을 확인하세요.')
+    keys.add(key)
   }
   function recordRow(state,g,v) {
     let name=g
@@ -196,15 +207,16 @@ const hrUploadData=(()=>{
     if (g==='인사발령') {
       after=appointment(v,orders)
       c.appointments ??= []
+      checkUnique(seen.rows,c.appointments,after,appointmentKey,g)
       c.appointments.push({...after,...meta})
     } else {
       const {name,row}=recordRow(state,g,v)
       after=row
       if (card.groups[g]) {
-        requireValue(!seen.has(g+code),'사원별로 동일 인적사항은 한 행만 입력하세요.')
+        requireValue(!seen.info.has(g+code),'사원별로 동일 인적사항은 한 행만 입력하세요.')
         const message=card.error('인적사항',{...c.info,...row})
         requireValue(!message,message)
-        seen.add(g+code)
+        seen.info.add(g+code)
         before={}
         c.imports ??= {}
         for (const [key,value] of Object.entries(row)) {
@@ -213,7 +225,10 @@ const hrUploadData=(()=>{
           history.push({at,value})
           c.info[key]=value
         }
-      } else c.rows[name].push({...row,...meta})
+      } else {
+        if (name==='경력') checkUnique(seen.rows,c.rows[name],row,card.careerKey,name)
+        c.rows[name].push({...row,...meta})
+      }
     }
     log(state,code,'인사기록카드 엑셀변환',g,before,after)
   }
@@ -222,7 +237,8 @@ const hrUploadData=(()=>{
     const {state}=snapshot,rows=queue(state).filter(r=>ids.has(r.id))
     requireValue(rows.length,'대상 자료를 선택하세요.')
     if (commit) requireValue(rows.every(r=>r.status==='정상'),'선택한 자료를 모두 정상으로 검증한 후 반영하세요.')
-    const next=structuredClone(state),orders=new Map(),seen=new Set(),result=new Map()
+    const next=structuredClone(state),orders=new Map(),result=new Map()
+    const seen={info:new Set(),rows:new Map()}
     for (const c of Object.values(state.cards?.byCode || {})) for (const r of c.appointments || [])
       orders.set(r.발령호수,JSON.stringify([r.제목,r.발령일자,r.발령자,r.발령타입]))
     for (const row of rows) {
