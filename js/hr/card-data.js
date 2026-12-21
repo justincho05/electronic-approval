@@ -49,6 +49,28 @@ const hrCardData=(()=>{
     const recognized=Math.floor(n*pct/100)
     return {근무년한:length(n),경력인정률:String(pct),경력인정기간:length(recognized),인정일수:recognized}
   }
+  // 계산 결과와 업로드 이력은 제외한다. 기간이 같아도 직장이나 업무 등 입력 내용이 다르면 별도 경력이다.
+  const careerFields=columns.경력.filter(k=>!derived.includes(k))
+  function careerKey(row) {
+    return JSON.stringify(careerFields.map(k=>{
+      const v=String(row[k]??'').trim()
+      if (k==='경력인정률') return String(Number(v || '100'))
+      if (k==='근속기간포함') return v || '미포함'
+      return v
+    }))
+  }
+  function checkCareers(before,rows) {
+    const counts=new Map(),allowed=new Map()
+    for (const r of before) {
+      const key=careerKey(r)
+      allowed.set(key,(allowed.get(key) || 0)+1)
+    }
+    for (const r of rows) {
+      const key=careerKey(r), n=(counts.get(key) || 0)+1
+      if (n>(allowed.get(key) || 1)) throw Error('경력 중복입니다. 동일한 경력은 한 행만 남겨 주세요.')
+      counts.set(key,n)
+    }
+  }
   function calculate(name,r) {
     if (name==='경력') return {...r,...(career(r) || {근무년한:'',경력인정기간:'',인정일수:0})}
     if (name==='출장') return {...r,총비용:String(['교통비','식비','숙박비','활동비'].reduce((sum,k)=>sum+Number(r[k] || 0),0))}
@@ -106,7 +128,16 @@ const hrCardData=(()=>{
   function tenureDays(card) {
     const i=card.info
     const service=i.복무기간포함==='함'?days(i.복무시작일,i.복무종료일):0
-    return service+card.rows.경력.reduce((n,r)=>n+(r.근속기간포함==='포함'?(career(r)?.인정일수 || 0):0),0)
+    const seen=new Set()
+    let total=service
+    for (const row of card.rows.경력) {
+      if (row.근속기간포함!=='포함') continue
+      const key=careerKey(row)
+      if (seen.has(key)) continue
+      seen.add(key)
+      total+=career(row)?.인정일수 || 0
+    }
+    return total
   }
   // 조회 화면에는 현재 사용자의 허용된 표시 항목만 전달한다.
   function own(person,state) {
@@ -149,6 +180,7 @@ const hrCardData=(()=>{
         for (const g of tables) {
           const old=before.rows[g], next=card.rows[g]
           if (JSON.stringify(old)===JSON.stringify(next)) continue
+          if (g==='경력') checkCareers(old,next)
           for (const r of next) {
             if (old.some(o=>JSON.stringify(o)===JSON.stringify(r))) continue
             const msg=error(g,r)
@@ -186,7 +218,11 @@ const hrCardData=(()=>{
     return card
   }
   function inspect(person,card) {
+    const first=new Map()
     return card.rows.경력.flatMap((row,index)=>{
+      const key=careerKey(row)
+      if (first.has(key)) return [{person,index,row,result:null,duplicateOf:first.get(key)}]
+      first.set(key,index)
       const result=career(row)
       if (result && ['근무년한','경력인정률','경력인정기간'].every(k=>row[k]===result[k])) return []
       return [{person,index,row,result}]
@@ -208,6 +244,6 @@ const hrCardData=(()=>{
     return card
   }
   return {tabs,groups,additional,lookups,sections,names,tables,columns,codes,numberFields,derived,dateFields,
-    options,enabled,career,calculate,displayRows,error,get,summary,queryRows,tenureDays,project,history,update,commit,
+    options,enabled,career,careerKey,calculate,displayRows,error,get,summary,queryRows,tenureDays,project,history,update,commit,
     removeImported,inspect,dependents,reflect}
 })()

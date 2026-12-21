@@ -142,6 +142,21 @@ const hrReviewData=(()=>{
     }
     const item={group:g,op,before,after,status:'대기',file:attachment?'예시 증빙.pdf':''}
     ensure(changed(item).length,'변경된 항목이 없습니다.')
+    if (g==='경력') {
+      // 구버전에서 중복 변환한 경력은 신청자가 선택한 원본의 업로드 번호로 구분한다.
+      // 화면이 보낸 번호를 믿지 않고 현재 저장된 행에서 직접 가져온다.
+      if (op!=='신규') {
+        const key=card.careerKey(old)
+        if (Number.isSafeInteger(old._uploadId) && source.filter(r=>r._uploadId===old._uploadId).length===1)
+          item.careerUploadId=old._uploadId
+        else ensure(!source.some(r=>r!==old && card.careerKey(r)===key),
+          '중복된 경력을 구분할 수 없습니다. 인사팀에 인사기록카드의 경력 확인을 요청하세요.')
+      }
+      if (op!=='삭제') {
+        const key=card.careerKey(after)
+        ensure(!source.some(r=>(op==='신규' || r!==old) && card.careerKey(r)===key),'이미 등록된 경력과 중복됩니다.')
+      }
+    }
     return item
   }
 
@@ -153,12 +168,13 @@ const hrReviewData=(()=>{
     const changes=[]
     if (table(g)) {
       const list=c.rows[g], same=(row,record)=>fields(g).every(k=>String(row[k]??'')===record[k])
-      const matches=list.filter(r=>same(r,before))
+      const matches=list.filter(r=>same(r,before) && (item.careerUploadId==null || r._uploadId===item.careerUploadId))
       if (op!=='신규') ensure(matches.length===1,conflict)
       const old=matches[0]
       if (op==='삭제') list.splice(list.indexOf(old),1)
       else {
-        ensure(!list.some(r=>r!==old && same(r,after)),conflict)
+        const key=g==='경력'?card.careerKey(after):null
+        ensure(!list.some(r=>r!==old && (key?card.careerKey(r)===key:same(r,after))),conflict)
         const row=card.calculate(g,{...old,...after,_source:'manual'})
         delete row._uploadId
         delete row._uploaded

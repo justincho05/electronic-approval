@@ -5,6 +5,8 @@ const hrRequestData=(()=>{
   const tab=g=>g.startsWith('기타정보')?'기타정보':g
   const active=i=>d.pending(i) || (i.status==='반려' && !i.replacedBy)
   const same=(g,a,b)=>d.fields(g).every(k=>String(a[k]??'')===String(b[k]??''))
+  const sameTarget=(a,b)=>same(a.group,a.before,b.before) &&
+    (a.careerUploadId==null || a.careerUploadId===b.careerUploadId)
   const source=(g,record={})=>Object.fromEntries(d.fields(g).map(k=>[k,String(record[k]??'')]))
   function row(g,record,index) {
     const base=source(g,record)
@@ -36,7 +38,8 @@ const hrRequestData=(()=>{
             target=row(g,{},null)
             rows.push(target)
           } else {
-            target=rows.find(r=>r.index!==null && same(g,r.base,i.before))
+            target=rows.find(r=>r.index!==null && same(g,r.base,i.before) &&
+              (i.careerUploadId==null || current[r.index]._uploadId===i.careerUploadId))
             if (!target) continue
           }
         }
@@ -99,15 +102,16 @@ const hrRequestData=(()=>{
       for (const ref of refSet) {
         const prior=rejected(ref)
         ensure(!retries.has(ref) && prior.group===g && prior.op===item.op &&
-          (table?item.op==='신규' || same(g,prior.before,item.before):d.changed(prior).some(k=>keys.includes(k))),
+          (table?item.op==='신규' || sameTarget(prior,item):d.changed(prior).some(k=>keys.includes(k))),
           '재요청할 반려 항목과 변경 대상을 확인하세요.')
         retries.add(ref)
       }
       function overlaps(i) {
         if (i.group!==g) return false
         if (!table) return d.changed(i).some(k=>keys.includes(k))
+        if (g==='경력' && i.op!=='삭제' && item.op!=='삭제' && card.careerKey(i.after)===card.careerKey(item.after)) return true
         if (i.op==='신규' || item.op==='신규') return i.op===item.op && same(g,i.after,item.after)
-        return same(g,i.before,item.before)
+        return sameTarget(i,item)
       }
       for (const [ref,i] of open) if (!refSet.has(ref))
         ensure(!overlaps(i),g+'에 이미 신청한 내용이 있습니다. 대기 또는 반려 항목을 확인하세요.')

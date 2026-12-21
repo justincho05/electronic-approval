@@ -262,10 +262,15 @@ const hrScheduleData=(()=>{
       }
       add(p.입사일,'입사')
       add(p.퇴사일,'퇴사')
-      if (p.재직구분!=='퇴직') {
-        if (p.양음력==='양력') add(anniversary(p.생년월일,year),'생일')
-        if (year>+p.입사일?.slice(0,4)) add(anniversary(p.입사일,year),'입사기념일')
+      // 목록의 현재 재직구분 필터와 별개로, 일정 당일의 재직 기간을 확인한다.
+      function addAnniversary(base,title) {
+        const date=anniversary(base,year)
+        if (!date || !reg.validDate(p.입사일) || date<p.입사일) return
+        if (p.퇴사일 ? !reg.validDate(p.퇴사일) || date>=p.퇴사일 : p.재직구분==='퇴직') return
+        add(date,title)
       }
+      if (p.양음력==='양력') addAnniversary(p.생년월일,'생일')
+      if (year>+p.입사일?.slice(0,4)) addAnniversary(p.입사일,'입사기념일')
       const legacy=reg.legacyContract(p)
       for (const r of legacy?[legacy]:p.계약) add(r.종료일,'계약 종료')
       for (const r of p.수습) add(r.종료일,'수습 종료')

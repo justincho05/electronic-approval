@@ -230,7 +230,8 @@ const hrSchedulePanel=(()=>{
         <button type="button" data-day="0">오늘</button><button type="button" data-day="1">내일</button>
         <button type="button" data-config>인사스케줄 설정</button></div>
       <div data-calendar></div><div data-agenda aria-live="polite"></div>
-      <p>현재 조회 조건에 맞는 사원만 표시합니다. 일정을 누르면 해당 사원으로 목록이 좁혀집니다. 양력 생일과 입사기념일 중 2월 29일은 평년에 2월 28일로 표시합니다.</p>
+      <p>현재 조회 조건에서 일정을 누르면 해당 사원만 표시합니다. 퇴직자의 과거 일정을 보려면 조회기준을 전체 또는 퇴직으로 선택하세요.</p>
+      <p>양력 생일과 입사기념일은 입사일부터 퇴사 전날까지 표시합니다. 2월 29일은 평년에 2월 28일로 표시합니다.</p>
       <p>체험판은 저장된 날짜와 설정을 사용합니다. ONE AI 및 급여 시스템은 연결되지 않았습니다.</p></div>`)
     const find=k=>form.querySelector(k),monthInput=find('[type=month]')
     let month=today().slice(0,7),selected=''
