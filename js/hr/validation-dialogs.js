@@ -55,13 +55,16 @@ const hrValidationDialogs=(()=>{
       ${row('쪽지발송유형',types('message')+`<details class="hva-note"><summary>내용편집</summary>
         <textarea aria-label="쪽지 내용" name="content" maxlength="500" rows="3">${E(c.content)}</textarea></details>`)}
       ${picker('receivers','알림/쪽지수신자',people,c.receivers,'수신자 없음')}
-      ${row('알림/쪽지발신자',`<select name="sender" aria-label="알림/쪽지발신자">${opt(people.map(p=>p[1]),c.sender)}</select>`)}</div>
+      ${row('알림/쪽지발신자',`<select name="sender" aria-label="알림/쪽지발신자">
+        <option value="">미지정 · 자동검증 사용 설정자</option>
+        ${opt(people.map(p=>p[1]),c.sender==='' || c.sender==null?-1:c.sender)}</select>
+        <small>미지정 시 자동검증을 켠 사용자(${E(users[c.enabled && c.enabledBy!=null?c.enabledBy:me])})가 발신자로 표시됩니다.</small>`)}</div>
       <p>사용 설정 후 다음 예약일부터 이 화면에서 자정에 검사합니다. 화면이 닫혀 있으면 다시 열 때 최근 예약 1회만 실행합니다.
       지정일이 없는 달은 말일에 처리합니다. 오류검증완료는 매번, 오류발생은 오류가 있을 때만 표시됩니다. 실제 발송은 하지 않습니다.</p>`,f=>{
       const a=f.elements
       d.configure(snap,{enabled:a.enabled.value==='1',auto:a.auto.value==='1',contractMode:a.contractMode.value,cycle:a.cycle.value,
         weekday:+a.weekday.value,day:+a.day.value+1,notice:values(f,'notice'),message:values(f,'message'),
-        receivers:values(f,'receivers').map(Number),sender:+a.sender.value,content:a.content.value.trim()})
+        receivers:values(f,'receivers').map(Number),sender:a.sender.value===''?'':Number(a.sender.value),content:a.content.value.trim()})
       after()
     },'저장')
     bind(form)
