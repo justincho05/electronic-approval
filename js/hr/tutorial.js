@@ -24,8 +24,11 @@ const hrTutorial=(()=>{
     ['[data-tool="codes"]','기초코드 등록','관리내역의 사용 여부를 정하고 코드 추가에서 분류와 새 코드명을 입력하세요. 사용을 해제해도 기존 기록은 보존됩니다.']
   ]
   const steps=record=>[...common,...(record?card:registration)]
-  const plan=(record,selection)=>steps(record).map((_,i)=>i).filter(i=>!selection || selection.includes(i))
+  const plan=(record,selection,skipCommon=false)=>steps(record).map((_,i)=>i)
+    .filter(i=>(!skipCommon || i>=common.length) && (!selection || selection.includes(i)))
   const hidden=(value,date)=>value==='1' || value===date
+  // 수동으로 다시 연 경우에도 기존의 '다시 보지 않기'를 유지한다.
+  const dismissal=(previous,permanent,date)=>previous==='1' || permanent?'1':date
   function mount(root,record,autoOpen=true) {
     const bar=root.querySelector('.hr-reg-bar')
     if (!bar || !hrRegistrationData.isAdmin()) return
@@ -43,6 +46,7 @@ const hrTutorial=(()=>{
       guide.innerHTML=`<header><strong>${title} 튜토리얼</strong><button type="button" aria-label="닫기">×</button></header>
         <div data-menu>
           <p>전체 순서대로 보거나 필요한 항목을 선택하세요. 오른쪽 화살표를 누르면 한 항목만 볼 수 있습니다.</p>
+          <label class="hr-tour-omit"><input type="checkbox" data-omit>공통 안내 건너뛰기</label>
           <div class="hr-tour-list">${scenarios.map(([,name],i)=>`
             ${i===0 || i===common.length?`<h3>${i?title:'공통 안내'}</h3>`:''}
             <div><label><input type="checkbox" value="${i}">${name}</label>
@@ -61,9 +65,10 @@ const hrTutorial=(()=>{
       const find=s=>guide.querySelector(s)
       const menu=find('[data-menu]'),play=find('[data-play]'),next=find('[data-next]'),skip=find('[data-skip]')
       const before=window.scrollY
-      let target,order,index
-      function close(value) {
-        try {localStorage.setItem(key,value)}
+      const omit=find('[data-omit]')
+      let target,order,index,full
+      function close(permanent=false) {
+        try {localStorage.setItem(key,dismissal(localStorage.getItem(key),permanent,today()))}
         catch {toast('튜토리얼 설정을 저장할 수 없습니다.')}
         guide.close()
       }
@@ -77,7 +82,7 @@ const hrTutorial=(()=>{
       }
       function show(i) {
         if (i<0) return
-        if (i>=order.length) return close('1')
+        if (i>=order.length) return close(full)
         index=i
         const step=order[i], [selector,heading,description]=scenarios[step]
         target?.classList.remove('hr-tour-focus')
@@ -93,22 +98,29 @@ const hrTutorial=(()=>{
         next.focus({preventScroll:true})
       }
       function start(selection) {
-        order=plan(record,selection)
+        order=plan(record,selection,omit.checked)
         if (!order.length) return
+        full=order.length===plan(record,null,omit.checked).length
         guide.classList.remove('hr-tour-menu')
         menu.hidden=true
         play.hidden=false
         show(0)
       }
-      const picked=()=>Array.from(menu.querySelectorAll('input:checked'),b=>+b.value)
-      menu.onchange=()=>{find('[data-selected]').disabled=!picked().length}
+      const picked=()=>Array.from(menu.querySelectorAll('.hr-tour-list input:checked:enabled'),b=>+b.value)
+      menu.onchange=()=>{
+        for (const b of menu.querySelectorAll('[data-one]')) {
+          if (+b.dataset.one<common.length) b.disabled=b.parentElement.querySelector('input').disabled=omit.checked
+        }
+        find('[data-selected]').disabled=!picked().length
+      }
       for (const b of menu.querySelectorAll('[data-one]')) b.onclick=()=>start([+b.dataset.one])
       find('[data-selected]').onclick=()=>start(picked())
       find('[data-all]').onclick=()=>start()
       find('[data-list]').onclick=list
-      find('[data-day]').onclick=()=>close(today())
-      find('[data-hide]').onclick=()=>close('1')
-      find('header button').onclick=()=>guide.close()
+      find('[data-day]').onclick=()=>close()
+      find('[data-hide]').onclick=()=>close(true)
+      find('header button').onclick=()=>close()
+      guide.oncancel=e=>{e.preventDefault();close()}
       skip.onclick=()=>show(order.findIndex(i=>i>=common.length))
       find('[data-prev]').onclick=()=>show(index-1)
       next.onclick=()=>show(index+1)
@@ -132,5 +144,5 @@ const hrTutorial=(()=>{
     launch.onclick=open
     if (autoOpen && !modal.open && !hidden(localStorage.getItem(key),today())) open()
   }
-  return {mount,steps,plan,hidden}
+  return {mount,steps,plan,hidden,dismissal}
 })()

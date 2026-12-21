@@ -370,15 +370,18 @@ test('재직정보 업로드가 기존 단일 종료일을 덮어쓰지 않는�
   assert.equal(run('employee().계약.length'),0)
 })
 
-test('세 업로드의 23개 양식은 열 순서만 바뀌면 허용하고 누락·중복·추가 열은 차단한다',()=>{
+test('23개 양식 중 인사발령만 열 순서를 고정하고 모든 양식에서 누락·중복·추가 열을 차단한다',()=>{
   const run=setup()
   const templates=run('u.templates([...u.basics,...u.employment,...u.records])')
   assert.equal(templates.length,23)
-  for (const {headers} of templates) {
-    const compare=actual=>run('hrWorkbook.compareHeaders('+JSON.stringify(headers)+','+JSON.stringify(actual)+')')
+  for (const {headers,group} of templates) {
+    const compare=actual=>run('hrWorkbook.compareHeaders(...'+JSON.stringify([headers,actual,group])+')')
     assert.equal(compare(headers).ok,true)
     const reversed=compare([...headers].reverse())
-    assert.equal(reversed.ok && reversed.reordered,true)
+    assert.equal(reversed.reordered,true)
+    assert.equal(reversed.ok,group!=='인사발령',group)
+    assert.equal(run('hrWorkbook.compareHeaders(...'+JSON.stringify([headers,[...headers].reverse()])+').ok'),reversed.ok)
+    if (group==='인사발령') assert.match(reversed.description,/열 순서.*복원/)
     assert.match(compare(headers.slice(1)).description,/누락 사원코드/)
     assert.equal(compare([...headers,headers[0]]).ok,false)
     assert.equal(compare(['',...headers.slice(1)]).ok,false)

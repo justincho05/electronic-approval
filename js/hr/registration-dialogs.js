@@ -134,16 +134,35 @@ const hrRegistrationDialogs = (() => {
   }
   function validate(rows,all) {
     const validation=hrValidationData
+    const option=k=>`<label><input type="checkbox" name="check" value="${k}">${k.replace('등록번호 ','')}</label>`
     const form=dialog('오류검증',`<p>대상 ${rows.length}명 · 중복은 전체 사원의 내·외국인별 가상 번호를 비교합니다.</p>
-      <fieldset class="hr-check-options"><legend>검사 항목</legend>
-      ${validation.kinds.map(k=>`<label><input type="checkbox" name="check" value="${k}" checked>${k}</label>`).join('')}
+      <fieldset class="hr-check-options"><legend>검증대상구분</legend>
+        <label><input type="checkbox" data-all>전체 선택</label>
+        <label><input type="checkbox" data-id-check>주민등록번호</label>
+        ${validation.generalKinds.map(option).join('')}
+      </fieldset>
+      <fieldset class="hr-check-options" data-details disabled><legend>주민등록번호 세부항목</legend>
+        ${validation.numberKinds.map(option).join('')}
       </fieldset><button type="button" class="primary" data-run>검증 실행</button>
       <div aria-live="polite" data-results></div>`)
     const results=form.querySelector('[data-results]')
-    form.onchange=()=>results.replaceChildren()
+    const every=form.querySelector('[data-all]'), id=form.querySelector('[data-id-check]')
+    const details=form.querySelector('[data-details]'), checks=[...form.querySelectorAll('[name=check]')]
+    form.onchange=e=>{
+      results.replaceChildren()
+      if (e.target===every) {
+        id.checked=every.checked
+        for (const box of checks) box.checked=every.checked
+      }
+      details.disabled=!id.checked
+      if (!id.checked) for (const box of details.querySelectorAll('input')) box.checked=false
+      every.checked=checks.every(box=>box.checked)
+      every.indeterminate=!every.checked && (id.checked || checks.some(box=>box.checked))
+    }
     form.querySelector('[data-run]').onclick=()=>{
-      const selected=new FormData(form).getAll('check')
-      if (!selected.length) {results.textContent='검사 항목을 선택하세요.';return}
+      let selected
+      try {selected=validation.registrationSelection(id.checked,new FormData(form).getAll('check'))}
+      catch (err) {results.textContent=err.message;return}
       const errors=validation.registrationIssues(rows,all,selected)
       results.innerHTML=errors.length?`<p>확인할 항목 ${errors.length}건</p>
         <table><thead><tr><th>사원</th><th>구분</th><th>검증</th><th>내용</th></tr></thead>

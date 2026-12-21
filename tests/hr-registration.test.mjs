@@ -207,3 +207,86 @@ test('가족수당 설정은 관리자만 저장하고 값 오류와 다른 창 
   assert.throws(()=>run("cal.apply(outdated,{enabled:false,ages:{}})"),/다른 창/)
   assert.equal(run('data.read().state.schedule.enabled'),true)
 })
+
+test('월간 대상자는 여러 일정이 있어도 한 명이고 남은 일정은 오늘 이후의 지정 종류만 표시한다',()=>{
+  const run=setup()
+  run(`me=data.admin
+    const cal=hrScheduleData, s=snap.state, [a,b]=s.rows
+    a.생년월일=b.생년월일='2000-01-18'
+    a.휴직=[{시작일:'2026-01-15',종료일:'2026-01-31'}]
+    const items=cal.events(s,'2026-01',[a,b])
+    const left=t=>cal.remaining(items,t,'2026-01-15')`)
+  assert.equal(run('items.length'),4)
+  assert.equal(run('cal.count(items)'),2)
+  assert.equal(run("left('').map(e=>e.title).join()"),'생일,휴직 종료')
+  assert.equal(run("cal.count(left('생일'))"),2)
+  assert.equal(run("cal.count(left('휴직 종료'))"),1)
+  assert.equal(run("cal.count(left('휴직 시작'))"),0)
+  assert.equal(run("cal.count(cal.events(s,'2026-01',[a]))"),1)
+})
+
+test('사전 알림 기간은 오늘을 제외하고 연말과 짧은 달을 지나도 마지막 날까지 포함한다',()=>{
+  const run=setup()
+  run(`me=data.admin
+    const cal=hrScheduleData, s=snap.state
+    row.입사일='2023-08-01'
+    row.수습=['2026-12-31','2027-01-01','2027-01-07','2027-01-08','2027-01-31','2027-02-28','2027-03-03','2027-03-04'].map(종료일=>({종료일}))
+    const upcoming=(date,lead)=>{s.schedule={lead};return cal.upcoming(s,[row],date).map(e=>e.date).join()}`)
+  assert.equal(run("upcoming('2026-12-31',7)"),'2027-01-01,2027-01-07')
+  assert.equal(run("upcoming('2026-12-31',0)"),'')
+  assert.equal(run("upcoming('2027-01-31',31)"),'2027-02-28,2027-03-03')
+  assert.equal(run('data.read().raw'),null)
+})
+
+test('전체 나이와 선택 사업장은 일정과 실제 자동 해제에 동일하게 적용되며 실행 시각을 지킨다',()=>{
+  const run=setup()
+  run(`me=data.admin
+    const cal=hrScheduleData,s=snap.state,[a,b]=s.rows
+    b.사업장='지사'
+    const family={관계:'자녀',성명:'가상',생년월일:'2004-02-29',수당여부:'여'}
+    const c=hrCardData.get(s,a)
+    c.rows.가족=[family,{...family,관계:'기타'}]
+    s.cards={byCode:{DEMO001:c,DEMO002:structuredClone(c)}}
+    const cfg=cal.policy(true,{자녀:35},{mode:'전체',age:'21',sites:['지사'],basis:'다음 달 1일',time:'09:30',notify:false,lead:14})
+    const apply=(date,policy)=>cal.apply(snap,policy,date)
+    const show=m=>cal.events(snap.state,m).filter(e=>e.title==='가족수당 기준일')`)
+  assert.equal(run("apply('2025-02-28 18:00:00',cfg)"),0)
+  assert.equal(run("show('2025-02').length"),0)
+  assert.equal(run("show('2025-03').map(e=>e.date+'/'+[...e.codes]).join()"),'2025-03-01/DEMO002')
+  assert.equal(run("apply('2025-03-01 09:29:59')"),0)
+  assert.equal(run("apply('2025-03-01 09:30:00')"),2)
+  assert.equal(run("apply('2025-03-01 09:30:01')"),0)
+  assert.equal(run("show('2025-03').length"),0)
+  assert.equal(run("snap.state.cards.byCode.DEMO001.rows.가족.map(r=>r.수당여부).join()"),'여,여')
+  assert.equal(run("snap.state.cards.byCode.DEMO002.rows.가족.map(r=>r.수당여부).join()"),'부,부')
+  assert.equal(run("snap.state.logs.length"),2)
+  assert.equal(run("cal.settings(data.read().state).notify"),false)
+  assert.equal(run("cal.settings(data.read().state).lead"),14)
+  assert.equal(run("JSON.stringify({db,users,dept})===before"),true)
+})
+
+test('기존 관계별 설정은 당일 자정·전체 사업장으로 읽고 월말 해제는 연말도 올바르게 처리한다',()=>{
+  const run=setup()
+  run(`me=data.admin
+    const cal=hrScheduleData,s=snap.state,c=hrCardData.get(s,s.rows[0])
+    c.rows.가족=[{관계:'자녀',생년월일:'2004-12-02',수당여부:'여'}]
+    s.cards={byCode:{DEMO001:c}}
+    s.schedule={enabled:true,ages:{자녀:21}}
+    const old=cal.settings(s), due=basis=>cal.eligible(s,{...old,basis},'2026-01-01').targets[0].due`)
+  assert.equal(run('old.mode'),'관계별')
+  assert.equal(run('old.time'),'00:00')
+  assert.equal(run('old.sites.length'),0)
+  assert.equal(run("due(old.basis)"),'2025-12-02')
+  assert.equal(run("due('생일이 속한 달 말일')"),'2025-12-31')
+  assert.equal(run("due('다음 달 1일')"),'2026-01-01')
+  assert.equal(run("cal.apply(snap,undefined,'2025-12-02 00:00:00')"),1)
+})
+
+test('잘못된 사업장·나이·실행 시각·사전 알림 값은 저장하거나 수당을 변경하지 않는다',()=>{
+  const run=setup()
+  run("me=data.admin; const attempt=extra=>hrScheduleData.apply(snap,{enabled:true,ages:{자녀:20},...extra})")
+  for (const extra of [{sites:['없는 곳']},{sites:['']},{time:'24:00'},{time:'10:60'},{time:''},
+    {mode:'전체'},{mode:'전체',age:121},{basis:'잘못된 날짜'},{lead:32},{lead:-1},{lead:1.5},{lead:''}])
+    assert.throws(()=>run('attempt('+JSON.stringify(extra)+')'),/기준|사업장|일로|시각/)
+  assert.equal(run('data.read().raw'),null)
+})

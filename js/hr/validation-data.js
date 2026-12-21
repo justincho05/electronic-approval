@@ -21,7 +21,15 @@ const hrValidationData=(()=>{
     return repeated
   }
   const numberChecks={number:'등록번호 미입력',duplicate:'등록번호 중복',format:'등록번호 형식오류'}
-  const kinds=[...Object.values(numberChecks),'필수입력사항','날짜형식','입력형식']
+  const numberKinds=Object.values(numberChecks), generalKinds=['필수입력사항','날짜형식','입력형식']
+  const kinds=[...numberKinds,...generalKinds]
+  function registrationSelection(includeNumber,checked) {
+    const selected=(includeNumber?kinds:generalKinds).filter(k=>checked.includes(k))
+    if (includeNumber && !numberKinds.some(k=>selected.includes(k)))
+      throw Error('주민등록번호 세부항목을 하나 이상 선택하세요.')
+    if (!selected.length) throw Error('검사 항목을 선택하세요.')
+    return selected
+  }
   function registrationIssues(rows,all,selected=kinds) {
     const repeated=duplicates([...all,...rows])
     return rows.flatMap(p=>{
@@ -262,6 +270,6 @@ const hrValidationData=(()=>{
       p[field]=value
     })
   }
-  return {kinds,registrationIssues,names,groups,levels,contractModes,read,catalog,byId,key,label,next,find,person,personal,masked,rowLevel,summary,
+  return {kinds,numberKinds,generalKinds,registrationSelection,registrationIssues,names,groups,levels,contractModes,read,catalog,byId,key,label,next,find,person,personal,masked,rowLevel,summary,
     configure,exclude,due,run,recheck,act,exampleOptions,saveExample}
 })()

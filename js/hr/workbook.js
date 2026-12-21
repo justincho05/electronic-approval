@@ -89,13 +89,16 @@ const hrWorkbook=(()=>{
   }
   const nodes=(el,name)=>el?Array.from(el.getElementsByTagNameNS('*',name)):[]
   const richText=el=>nodes(el,'t').map(t=>t.textContent).join('')
-  // 열 순서만 바뀐 경우에도 제목으로 연결한다. 누락·중복·알 수 없는 열은 추측하지 않는다.
-  function compareHeaders(expected,actual) {
+  // 발령은 지정 서식의 순서를 지킨다. 나머지는 빠짐없이 일치하는 제목으로 연결한다.
+  function compareHeaders(expected,actual,group) {
     const missing=expected.filter(k=>!actual.includes(k))
     const unknown=actual.filter(k=>!expected.includes(k)).length
     const duplicates=actual.length-new Set(actual).size
     const ok=actual.length===expected.length && !missing.length && !duplicates && !unknown
     const reordered=ok && actual.some((v,i)=>v!==expected[i])
+    // 시트명 없이 제목만 비교하는 경우에도 발령 전용 열로 양식을 구분한다.
+    if (reordered && (group==='인사발령' || !group && expected.includes('발령호수')))
+      return {ok:false,reordered,description:'열 순서가 다릅니다. 양식만들기에서 받은 원래 열 순서로 복원하세요.'}
     const description=ok?(reordered?'열 순서 다름 · 제목으로 연결 가능':'열 일치'):
       [missing.length?'누락 '+missing.join(', '):'',unknown?'미지원·빈 열 '+unknown+'개':'',duplicates?'중복 '+duplicates+'개':''].filter(Boolean).join(' / ')
     return {ok,reordered,description}
@@ -139,7 +142,7 @@ const hrWorkbook=(()=>{
       else if (!lines.length || (lines[0].getAttribute('r') || '1')!=='1') result={ok:false,description:'첫 행에 열 제목이 없습니다.'}
       else {
         headers=Array.from(cells(lines[0],shared,group),v=>v || '')
-        result=compareHeaders(item.headers,headers)
+        result=compareHeaders(item.headers,headers,group)
       }
       seen.add(group)
       report.push({group,...result})

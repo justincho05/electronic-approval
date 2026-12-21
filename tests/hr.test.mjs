@@ -104,9 +104,20 @@ test('전체·복수·개별 시나리오는 화면 순서를 따르고 오늘�
     assert.match(steps.map(r=>r[1]).join(),/상세 검색.*카드 목록.*사이드바.*기초코드/)
     assert.deepEqual([...run('tour.plan('+record+',[4,1,1,99])')],[1,4])
     assert.deepEqual([...run('tour.plan('+record+',[3])')],[3])
+    assert.deepEqual([...run('tour.plan('+record+',[4,1,1,99],true)')],[4])
+    assert.equal(run('tour.plan('+record+',null,true).length'),steps.length-4)
+    assert.equal(run('tour.plan('+record+',[0,1,2,3],true).length'),0)
   }
   assert.match(run("tour.steps(true).map(r=>r[1]).join()"),/부양가족.*재계산.*출력물 설정/)
   assert.equal(run("tour.hidden('2026-12-31','2026-12-31')"),true)
   assert.equal(run("tour.hidden('2026-12-31','2027-01-01')"),false)
   assert.equal(run("tour.hidden('1','2027-01-01')"),true)
+})
+
+test('튜토리얼을 닫거나 일부만 완료하면 당일만 숨기고 이전 영구 숨김은 유지한다',()=>{
+  const run=load()
+  run("const dismiss=(prev,full)=>hrTutorial.dismissal(prev,full,'2026-12-31')")
+  assert.equal(run("dismiss(null,false)"),'2026-12-31')
+  assert.equal(run("dismiss(null,true)"),'1')
+  assert.equal(run("dismiss('1',false)"),'1')
 })

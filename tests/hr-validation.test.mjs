@@ -147,6 +147,15 @@ test('자동검증은 사용 설정 이후 매일·매주·매월 최근 예약�
   assert.equal(run('dbv().rounds.length'),1)
 })
 
+test('등록 오류검증에서 주민등록번호를 선택한 경우에만 세부 검사를 적용한다',()=>{
+  const run=setup()
+  assert.throws(()=>run('v.registrationSelection(false,[])'),/검사 항목/)
+  assert.throws(()=>run('v.registrationSelection(true,v.generalKinds)'),/세부항목/)
+  assert.equal(run('v.registrationSelection(false,v.kinds).join()'),'필수입력사항,날짜형식,입력형식')
+  assert.equal(run('v.registrationSelection(true,v.kinds).length'),6)
+  assert.equal(run("v.registrationSelection(true,['날짜형식','등록번호 중복']).join()"),'등록번호 중복,날짜형식')
+})
+
 test('등록 오류검증은 편집본을 우선해 목록 밖까지 비교하며 번호 원문을 내보내지 않는다',()=>{
   const run=setup()
   run(`const other=state().rows[1], shared='중복검증용 · 내국인'
