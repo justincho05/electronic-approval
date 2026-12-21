@@ -37,6 +37,13 @@ dialog:has(.hpi-panel){width:min(900px,95vw)}
 .hpi-panel .hc-checks label:has(:checked){background:#eff7ff;border-color:#87b9e8;color:#115289}
 .hpi-panel .hc-checks label:has(:disabled){opacity:.5;cursor:default}
 .hpi-panel>label select{max-width:122px}
+.hpi-panel[hidden]{display:none}
+.hpi-panel .hpi-preview{padding:0;max-height:32dvh;overflow:auto;min-width:0}
+.hpi-preview .hr-sections{position:sticky;top:0;background:white;z-index:1}
+.hpi-preview .hr-scroll table{table-layout:auto}
+.hpi-preview .hr-scroll th{white-space:nowrap}
+.hpi-preview .hr-empty{min-height:54px;padding:6px}
+.hpi-panel>h3:not(:first-child){margin:14px 0 8px}
 .hr-reg-dialog:has(.hpi-panel) footer{position:sticky;bottom:-18px;background:white;padding:10px 0;border-top:1px solid #d9e3ef}
 .hpi-panel .hc-checks label:has(input:not(:checked)){color:#657687;background:#fafbfc}
 @media(max-width:860px){

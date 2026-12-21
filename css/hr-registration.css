@@ -95,10 +95,9 @@ dialog:has(>.hr-reg-dialog){width:min(645px,95vw);max-height:90dvh;padding:18px}
 .hr-check-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));padding:10px;gap:6px;border:1px solid #dbe4ef;border-radius:6px}
 .hr-reg-dialog .hr-check-options input{flex:none;min-height:0}
 .hr-check-options+button{justify-self:end}
-.hr-tour-intro,.hr-tour header,.hr-tour footer,.hr-tour label{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.hr-tour-intro{margin-bottom:10px;background:#f0f7ff;border:1px solid #d3e5fa;border-radius:7px;padding:7px 12px;color:#234c77;font-size:13px}
-.hr-tour-intro span,.hr-tour header strong,.hr-tour footer [data-skip]{margin-right:auto}
-.hr-tour-intro button,.hr-tour button{cursor:pointer;background:#fff;border:1px solid #ccd8e4;border-radius:5px;color:#234c77;padding:6px 10px}
+.hr-tour header,.hr-tour footer,.hr-tour label,.hr-tour-list>div{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.hr-tour header strong,.hr-tour footer [data-skip]{margin-right:auto}
+.hr-tour button{cursor:pointer;background:#fff;border:1px solid #ccd8e4;border-radius:5px;color:#234c77;padding:6px 10px}
 .hr-tour button.primary{background:#155eae;color:#fff;border-color:#155eae}
 .hr-tour button:disabled{opacity:.5;cursor:default}
 dialog.hr-tour{width:min(410px,94vw);margin:auto auto 4vh;padding:18px 20px;box-shadow:0 12px 44px #142f5540;font-size:13px}
@@ -110,5 +109,43 @@ dialog.hr-tour-top{margin:4vh auto auto}
 .hr-tour h2{font-size:18px;margin:6px 0}
 .hr-tour p{line-height:1.65;margin:0 0 12px}
 .hr-tour div{color:#526880;font-size:12px}
-.hr-tour label{margin:14px 0}
+.hr-tour [hidden]{display:none}
+dialog.hr-tour-menu{width:min(510px,94vw);margin:auto;max-height:94dvh}
+.hr-tour-list{max-height:48dvh;overflow:auto;margin:8px 0 16px}
+.hr-tour-list h3{font-size:13px;background:#edf5ff;color:#164574;padding:8px;margin:0}
+.hr-tour-list>div{padding:4px 8px;border-bottom:1px solid #e5edf6}
+.hr-tour-list label{cursor:pointer;flex:1;min-height:28px;font-weight:500;color:#23415c}
+.hr-tour-list input{accent-color:#165bb7}
+.hr-tour .hr-tour-close{border-top:1px solid #dbe4ef;margin-top:12px;padding-top:10px}
+.hr-tour-close button{border:0;font-size:12px}
 .hr-tour footer{justify-content:flex-end}
+
+/* 등록 · 기록카드 인사 일정 */
+.hr-work .hr-schedule-chip{display:block;margin:0 0 10px;color:#15578e;background:#eef6ff;border-color:#c3dff7}
+.hr-work .hr-schedule-chip[hidden]{display:none}
+dialog:has(.hrs){width:min(410px,96vw);margin:0 0 0 auto;height:100dvh;max-height:100dvh;border-radius:0;box-shadow:-6px 0 26px #102a4533}
+.hrs{display:grid;gap:12px;min-width:0}
+.hrs button{padding:5px 10px;border:1px solid #dbe5ee;border-radius:6px;font-weight:500}
+.hrs .hrs-head,.hrs .hrs-tools,.hrs [data-agenda] button{display:flex;align-items:center;gap:6px}
+.hrs-head input{flex:1;margin:0;text-align:center;font-weight:600;padding:6px}
+.hrs-head button{font-size:20px;padding:0 12px}
+.hrs-tools button{font-size:12px;padding:5px 7px}
+.hrs-tools [data-config]{margin-left:auto}
+.hrs [data-calendar]{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+.hrs [data-calendar] b{text-align:center;font-weight:500;color:#617792;padding:5px}
+.hrs [data-calendar] button{position:relative;padding:6px 2px 10px;border-color:transparent;min-height:39px}
+.hrs [data-calendar] i{position:absolute;bottom:4px;left:calc(50% - 2px);width:5px;height:5px;background:#0c76cd;border-radius:50%}
+.hrs [data-calendar] [aria-current]{border-color:#7cb9ed;color:#1264ae;font-weight:700}
+.hrs button[aria-pressed=true]{background:#165ea8;color:white}
+.hrs [aria-pressed=true] i{background:white}
+.hrs [data-agenda] h3{padding:10px;background:#eff5fa;color:#234568}
+.hrs [data-agenda] button{width:100%;border:none;border-bottom:1px solid #e4ecf3;padding:12px 8px;text-align:left}
+.hrs [data-agenda] time{margin-right:8px;color:#45647e}
+.hrs [data-agenda] span{margin-left:auto;color:#175ba3}
+.hrs [data-agenda] p{text-align:center;padding:20px}
+.hrs-ages{display:grid;grid-template-columns:repeat(auto-fit,minmax(162px,1fr));gap:12px}
+.hrs-ages label{justify-content:flex-end}
+.hrs-ages label input{max-width:82px}
+.hr-reg-dialog label.hrs-auto input{flex:none;width:16px;accent-color:#1264ae}
+.hrs-auto+p{padding:10px;background:#edf5ff;border-radius:4px}
+@media(max-width:520px){.hrs-tools{flex-wrap:wrap}.hrs-tools button{padding-inline:5px}}

@@ -48,8 +48,11 @@ const hrReviewData=(()=>{
     sections[personal].visible=true
     for (const g of groups) if (!sections[g].visible) sections[g]=sectionDefaults(g,false)
   }
+  // 구버전 체험 설정은 그대로 읽는다. 외부 라이선스 조회나 과금은 하지 않는다.
+  const automatic=(cfg,g)=>cfg.demoLicense!==false && cfg.use && cfg.sections[g].visible && cfg.sections[g].auto
   function configure(snapshot,draft) {
     const state=structuredClone(snapshot.state), settings=structuredClone(draft)
+    if (settings.demoLicense===false) settings.use=false
     resetHidden(settings.sections)
     for (const g of groups) {
       const section=settings.sections[g]
@@ -211,7 +214,7 @@ const hrReviewData=(()=>{
     const items=entries.map(e=>makeItem(state,p,e))
     const request={id:requests.length+1,day,code,seq,items}
     for (const item of items) {
-      if (!settings.use || !settings.sections[item.group].auto) continue
+      if (!automatic(settings,item.group)) continue
       const actor=person(state,settings.processor)
       ensure(actor,'자동승인 처리자를 확인하세요.')
       process(state,request,item,'자동승인',actor.사원명+' ('+actor.사원코드+')')
@@ -277,6 +280,6 @@ const hrReviewData=(()=>{
     return result.sort((a,b)=>(asc?1:-1)*a.r.day.localeCompare(b.r.day) || a.r.code.localeCompare(b.r.code) ||
       (asc?1:-1)*(a.r.seq-b.r.seq))
   }
-  return {read,initialize,create,defaults,configure,recipients,submit,decide,query,groups,tabs,parts,personal,table,fields,
+  return {read,initialize,create,defaults,configure,automatic,recipients,submit,decide,query,groups,tabs,parts,personal,table,fields,
     itemFields,historyFields,makeItem,applicable,fixed,mandatory,choices,person,pending,waiting,target,changed,current,statuses}
 })()

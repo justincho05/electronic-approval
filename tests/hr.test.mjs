@@ -94,3 +94,19 @@ test('기존 문서에서 이탈을 취소하거나 처리 중이면 인사정�
   run('dirty=false;busy=true;hrInfo.open(true)')
   assert.equal(run('workDoc===original && view===-1'),true)
 })
+
+test('전체·복수·개별 시나리오는 화면 순서를 따르고 오늘만 숨김과 완료를 구분한다',()=>{
+  const run=load()
+  run('const tour=hrTutorial')
+  for (const record of [true,false]) {
+    const steps=run('tour.steps('+record+')')
+    assert.equal(run('tour.plan('+record+').length'),steps.length)
+    assert.match(steps.map(r=>r[1]).join(),/상세 검색.*카드 목록.*사이드바.*기초코드/)
+    assert.deepEqual([...run('tour.plan('+record+',[4,1,1,99])')],[1,4])
+    assert.deepEqual([...run('tour.plan('+record+',[3])')],[3])
+  }
+  assert.match(run("tour.steps(true).map(r=>r[1]).join()"),/부양가족.*재계산.*출력물 설정/)
+  assert.equal(run("tour.hidden('2026-12-31','2026-12-31')"),true)
+  assert.equal(run("tour.hidden('2026-12-31','2027-01-01')"),false)
+  assert.equal(run("tour.hidden('1','2027-01-01')"),true)
+})

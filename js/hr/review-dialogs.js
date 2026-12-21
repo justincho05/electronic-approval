@@ -53,11 +53,13 @@ const hrReviewDialogs=(()=>{
       const active=picked()
       const toggle=(prop,label)=>`<label><input type="checkbox" data-prop="${prop}" ${disabled(!active.length)}
         ${checked(active.length && active.every(([g,k])=>draft.sections[g][prop].includes(k)))}>${label}</label>`
-      box.innerHTML=`<div class="hv-line hv-global"><b>자동승인 사용여부</b>
-        <label><input type="radio" name="use" value="on" ${checked(draft.use)}>사용</label>
+      box.innerHTML=`<div class="hv-line hv-global"><label>ONE AI 라이선스 예시
+        <select name="demoLicense">${option('on','이용 가능',draft.demoLicense===false?'off':'on')}${option('off','미보유',draft.demoLicense===false?'off':'on')}</select></label>
+        <b>자동승인 사용여부</b>
+        <label><input type="radio" name="use" value="on" ${checked(draft.use)} ${disabled(draft.demoLicense===false)}>사용</label>
         <label><input type="radio" name="use" value="off" ${checked(!draft.use)}>미사용</label>
         ${draft.use?`<label>자동승인 처리자<select name="actor">${employees(snapshot.state,draft.processor)}</select></label>`:''}</div>
-        <p>체험판은 ONE AI 호출이나 크레딧 사용 없이 지정한 영역의 새 신청만 자동으로 처리합니다.</p>
+        <p>체험판은 실제 라이선스 조회나 과금 없이 동작합니다. 미보유로 저장하면 자동승인이 해제되고 새 신청은 대기 상태로 접수됩니다.</p>
         <div class="hv-line"><h3>임직원 화면 미리보기</h3><button type="button" data-reset>전체초기화</button></div>
         <div class="hr-tabs">${data.tabs.map(t=>{
           const configs=data.parts(t).map(g=>draft.sections[g])
@@ -88,7 +90,7 @@ const hrReviewDialogs=(()=>{
       const top=box.querySelector('.hv-settings-body').scrollTop
       const left=box.querySelector('.hv-preview-table')?.scrollLeft
       if (b.dataset.tab) tab=b.dataset.tab
-      if ('reset' in b.dataset) draft=data.defaults()
+      if ('reset' in b.dataset) draft={...data.defaults(),demoLicense:draft.demoLicense}
       selected.clear()
       draw()
       if ('clear' in b.dataset) {
@@ -107,8 +109,9 @@ const hrReviewDialogs=(()=>{
       const left=box.querySelector('.hv-preview-table')?.scrollLeft
       const scroll=box.querySelector('.hr-tabs').scrollLeft
       const focusIndex=[...box.querySelectorAll('input,select')].indexOf(el)
-      if (el.name==='use') {
-        draft.use=el.value==='on'
+      if (el.name==='demoLicense') draft.demoLicense=el.value==='on'
+      if (el.name==='use' || draft.demoLicense===false) {
+        draft.use=draft.demoLicense!==false && el.value==='on'
         if (!draft.use) for (const g of data.groups) draft.sections[g].auto=false
       }
       if (el.name==='actor') draft.processor=el.value
@@ -204,7 +207,7 @@ const hrReviewDialogs=(()=>{
       data.makeItem(s,data.person(s,employee.value),entry)
       return entry
     }
-    const automatic=g=>settings.use && settings.sections[g].auto
+    const automatic=g=>data.automatic(settings,g)
     function list() {
       employee.disabled=!!staged.length
       const box=form.querySelector('.hv-staged')

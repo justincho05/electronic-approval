@@ -49,8 +49,24 @@ const hrRegistrationList = (() => {
     const form=root.querySelector('form'), fields=form.elements
     const more=form.querySelector('[data-more]'), extra=form.querySelector('#hr-extra')
     const people=list.querySelector('.hr-people'), all=list.querySelector('[data-all]')
-    let filters={}, applied, shown=[]
+    let filters={}, applied, shown=[], event
     const checked=new Set()
+    const chip=document.createElement('button')
+    chip.type='button'
+    chip.className='hr-schedule-chip'
+    chip.hidden=true
+    form.after(chip)
+    const matching=()=>query(snapshot.state.rows,applied,[])
+    function filterEvent(next) {
+      if (!leave()) return false
+      event=next
+      checked.clear()
+      refresh()
+      select(shown.find(r=>r.사원코드===current()) || shown[0])
+      draw()
+      return true
+    }
+    chip.onclick=()=>filterEvent(null)
     function counter() {
       all.disabled=!shown.length
       all.checked=!!shown.length && checked.size===shown.length
@@ -67,6 +83,13 @@ const hrRegistrationList = (() => {
       const {state}=snapshot
       const sort=fields.sort.value==='사용자정의정렬'?state.sort:[{key:fields.sort.value}]
       shown=query(state.rows,applied,sort)
+      if (event) {
+        const match=hrScheduleData.events(state,event.date.slice(0,7),shown)
+          .find(e=>e.date===event.date && e.title===event.title)
+        shown=shown.filter(p=>match?.codes.has(p.사원코드))
+        chip.textContent=event.date+' · '+event.title+' ('+shown.length+'명)　필터 해제 ×'
+      }
+      chip.hidden=!event
       for (const code of checked) if (!shown.some(row=>row.사원코드===code)) checked.delete(code)
       draw()
     }
@@ -75,6 +98,7 @@ const hrRegistrationList = (() => {
       if (!reset && from.value && to.value && from.value>to.value) return toast('조회 기간을 확인하세요.')
       if (!leave()) {status.value=applied.status;return}
       if (reset) {
+        event=null
         form.reset()
         filters={}
         for (const btn of form.querySelectorAll('[data-filter]')) showFilter(btn,[])
@@ -141,6 +165,7 @@ const hrRegistrationList = (() => {
     function saved(row) {
       refresh()
       if (!shown.includes(row)) {
+        event=null
         fields.status.value=applied.status=row.재직구분==='퇴직'?'퇴직':'재직'
         filters={}
         applied.filters={}
@@ -149,8 +174,145 @@ const hrRegistrationList = (() => {
         refresh()
       }
     }
+    function syncSchedule(message) {
+      refresh()
+      select(shown.find(p=>p.사원코드===current()) || shown[0])
+      draw()
+      toast(message)
+    }
+    hrSchedulePanel.mount(root,snapshot,matching,filterEvent,syncSchedule)
     run()
     return {draw,customSort,saved,marked:()=>shown.filter(p=>checked.has(p.사원코드)),first:()=>shown[0],targets:()=>shown.filter(p=>!checked.size || checked.has(p.사원코드))}
   }
   return {mount,query}
+})()
+
+// 인사정보등록과 인사기록카드에서 현재 조회 조건을 유지하는 일정 패널.
+const hrSchedulePanel=(()=>{
+  const data=hrScheduleData
+  let timer
+  function mount(root,snapshot,matching,filterEvent,sync) {
+    const bar=root.querySelector('.hr-reg-bar')
+    const button=document.createElement('button')
+    button.type='button'
+    button.dataset.scheduleOpen=''
+    button.textContent='AI 인사스케줄'
+    button.onclick=()=>open(snapshot,matching,filterEvent,sync)
+    bar.querySelector('span').after(button)
+    // 자정에 편집 중이면 다음 확인까지 미룬다. 닫힌 창에서는 다음 진입 시 처리한다.
+    clearTimeout(timer)
+    function check(first=false) {
+      if (!button.isConnected || !hrRegistrationData.isAdmin()) return
+      const deferred=dirty || !!document.querySelector('dialog[open]')
+      if (!deferred) {
+        try {
+          const n=data.apply(snapshot)
+          if (n) {
+            const message='가상 가족수당 '+n+'건을 자동 해제했습니다.'
+            if (first) toast(message)
+            else sync(message)
+          }
+        } catch (err) {toast(err.message);return}
+      }
+      const midnight=new Date()
+      midnight.setHours(24,0,1,0)
+      timer=setTimeout(check,deferred?60000:midnight-Date.now())
+    }
+    check(true)
+  }
+  function open(snapshot,matching,filterEvent,sync) {
+    if (!hrRegistrationData.isAdmin()) return
+    const form=hrRegistrationDialogs.dialog('AI 인사스케줄',`<div class="hrs">
+      <div class="hrs-head"><button type="button" data-prev aria-label="이전 달">‹</button>
+        <input type="month" min="1900-01" max="9999-12" aria-label="일정 월">
+        <button type="button" data-next aria-label="다음 달">›</button></div>
+      <div class="hrs-tools"><button type="button" data-month>월 전체</button>
+        <button type="button" data-day="0">오늘</button><button type="button" data-day="1">내일</button>
+        <button type="button" data-config>인사스케줄 설정</button></div>
+      <div data-calendar></div><div data-agenda aria-live="polite"></div>
+      <p>현재 조회 조건에 맞는 사원만 표시합니다. 일정을 누르면 해당 사원으로 목록이 좁혀집니다. 양력 생일과 입사기념일 중 2월 29일은 평년에 2월 28일로 표시합니다.</p>
+      <p>체험판은 저장된 날짜와 설정을 사용합니다. ONE AI 및 급여 시스템은 연결되지 않았습니다.</p></div>`)
+    const find=k=>form.querySelector(k),monthInput=find('[type=month]')
+    let month=today().slice(0,7),selected=''
+    function draw() {
+      monthInput.value=month
+      find('[data-prev]').disabled=month==='1900-01'
+      find('[data-next]').disabled=month==='9999-12'
+      find('[data-month]').setAttribute('aria-pressed',String(!selected))
+      for (const b of form.querySelectorAll('[data-day]'))
+        b.setAttribute('aria-pressed',String(selected===data.shift(today(),+b.dataset.day)))
+      const events=data.events(snapshot.state,month,matching())
+      const [year,m]=month.split('-').map(Number)
+      const offset=new Date(month+'-01').getUTCDay()
+      const days=new Date(Date.UTC(year,m,0)).getUTCDate()
+      find('[data-calendar]').innerHTML=Array.from('일월화수목금토',s=>`<b>${s}</b>`).join('')+
+        '<span></span>'.repeat(offset)+Array.from({length:days},(_,i)=>{
+          const date=month+'-'+String(i+1).padStart(2,'0')
+          const n=events.filter(e=>e.date===date).length
+          return `<button type="button" data-date="${date}" aria-label="${date} 일정 ${n}종"
+            aria-pressed="${date===selected}" ${date===today()?'aria-current="date"':''}>${i+1}${n?'<i></i>':''}</button>`
+        }).join('')
+      const agenda=events.filter(e=>!selected || e.date===selected)
+      find('[data-agenda]').innerHTML=`<h3>${selected || month} 일정 · ${agenda.length}건</h3>`+
+        (agenda.map((e,i)=>`<button type="button" data-event="${i}"><time>${e.date.slice(5)}</time>
+          <strong>${e.title}</strong><span>${e.codes.size}명　›</span></button>`).join('') || '<p>해당 기간에 일정이 없습니다.</p>')
+      find('[data-agenda]').onclick=e=>{
+        const b=e.target.closest('[data-event]')
+        if (b && filterEvent(agenda[+b.dataset.event])) modal.close()
+      }
+    }
+    function go(date) {
+      selected=date
+      month=date.slice(0,7)
+      draw()
+    }
+    function setMonth(value) {
+      if (!/^\d{4}-\d\d$/.test(value) || value<'1900-01' || !hrRegistrationData.validDate(value+'-01')) {
+        monthInput.value=month
+        return
+      }
+      month=value
+      selected=''
+      draw()
+    }
+    monthInput.onchange=()=>setMonth(monthInput.value)
+    find('[data-prev]').onclick=()=>setMonth(data.shift(month+'-01',-1).slice(0,7))
+    find('[data-next]').onclick=()=>setMonth(data.shift(month+'-01',31).slice(0,7))
+    find('[data-month]').onclick=()=>setMonth(month)
+    for (const b of form.querySelectorAll('[data-day]')) b.onclick=()=>go(data.shift(today(),+b.dataset.day))
+    find('[data-calendar]').onclick=e=>{
+      const b=e.target.closest('[data-date]')
+      if (b) go(b.dataset.date)
+    }
+    find('[data-config]').onclick=()=>{
+      if (dirty) {find('[role=alert]').textContent='편집 중인 내용을 저장하거나 취소한 뒤 설정하세요.';return}
+      modal.close()
+      settings(snapshot,sync)
+    }
+    draw()
+  }
+  function settings(snapshot,sync) {
+    const cfg=data.settings(snapshot.state)
+    const form=hrRegistrationDialogs.dialog('인사스케줄 설정',`<h3>가족수당 자동 해제</h3>
+      <p>가상 사원의 가족이 지정한 만 나이에 도달하면 인사기록카드의 수당여부를 여에서 부로 바꿉니다. 빈칸은 제외합니다. 2월 29일생은 평년 2월 28일을 기준으로 합니다.</p>
+      <div class="hrs-ages">${data.relations().map(k=>`<label>${k} 만
+        <input type="number" min="1" max="120" step="1" name="${k}" value="${E(cfg.ages[k])}" aria-label="${k} 해제 나이">세</label>`).join('')}</div>
+      <label class="hrs-auto"><input type="checkbox" name="enabled" ${cfg.enabled?'checked':''}>가상 가족수당 자동 해제 사용</label>
+      <p data-preview role="status"></p>
+      <p>사용하면 저장 즉시 전체 재직 대상에 적용하고, 등록·기록카드 화면에 들어올 때와 화면이 열린 동안 자정에 다시 확인합니다. 가족 변경신청이 진행 중인 사원과 미사용 가족 항목은 건너뜁니다. 설정을 꺼도 이미 해제한 값은 유지합니다.</p>`,()=>{
+        const n=data.apply(snapshot,read())
+        sync('인사스케줄 설정을 저장했습니다. 가족수당 '+n+'건 해제')
+      },'설정 저장')
+    const read=()=>data.policy(form.elements.enabled.checked,Object.fromEntries(data.relations().map(k=>[k,form.elements[k].value])))
+    function preview() {
+      const el=form.querySelector('[data-preview]')
+      try {
+        const rule=read(),{targets,held}=data.eligible(snapshot.state,rule)
+        el.textContent=`현재 기준 해당 ${targets.length}건 · 신청 보류 ${held.size}명 · 저장 시 ${rule.enabled?targets.length:0}건 해제`
+      } catch (err) {el.textContent=err.message}
+    }
+    form.oninput=preview
+    preview()
+  }
+  return {mount}
 })()

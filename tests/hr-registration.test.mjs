@@ -126,3 +126,65 @@ test('내외국인·결혼·근태 전환 시 종속 항목의 상태를 갱신�
   assert.equal(run('data.errors(row).length'),0)
   assert.ok(run("fields.draw(row,snap.state,2).includes(workday.hours('6010',today()).join(' ~ '))"))
 })
+
+test('월별 일정은 같은 날 같은 종류의 사원을 한 번만 집계하고 조회 대상과 윤년 경계를 지킨다',()=>{
+  const run=setup()
+  run(`const cal=hrScheduleData, s=snap.state
+    const [a,b]=s.rows
+    Object.assign(a,{생년월일:'2000-02-29',수습:[{종료일:'2025-02-28'}],
+      계약:[{종료일:'2025-02-28'},{종료일:'2025-02-28'}],휴직:[{시작일:'2025-02-01',종료일:'2025-02-27'}]})
+    Object.assign(b,{생년월일:'2000-02-28',양음력:'음력',계약종료일:'2025-02-28'})
+    const events=rows=>cal.events(s,'2025-02',rows)`)
+  assert.throws(()=>run('events()'),/인사팀/)
+  run("me=data.admin;const codes=(k,rows)=>[...events(rows).find(e=>e.title===k).codes].join()")
+  assert.equal(run("codes('계약 종료')"),'DEMO001,DEMO002')
+  assert.equal(run("codes('계약 종료',[b])"),'DEMO002')
+  assert.equal(run("codes('생일')"),'DEMO001')
+  assert.equal(run("events().find(e=>e.title==='생일').date"),'2025-02-28')
+  assert.equal(run("cal.events(s,'2024-02').find(e=>e.title==='생일').date"),'2024-02-29')
+  assert.equal(run("events([a]).map(e=>e.title).sort().join()"),'계약 종료,생일,수습 종료,휴직 시작,휴직 종료')
+  assert.equal(run("cal.shift('2026-12-31',1)"),'2027-01-01')
+  assert.equal(run('data.read().raw'),null)
+})
+
+test('가족수당은 직접 정한 관계별 만 나이만 적용하고 신청 중·퇴직·오류·미사용은 건너뛴다',()=>{
+  const run=setup()
+  run(`me=data.admin
+    const s=snap.state, cal=hrScheduleData, c=hrCardData.get(s,s.rows[0])
+    const child={관계:'자녀',성명:'예시',생년월일:'2004-02-29',수당여부:'여',부양여부:'여'}
+    c.rows.가족=[child,{...child,관계:'배우자'},{...child,생년월일:'2000-02-30'},{...child,수당여부:'부'}]
+    s.cards={byCode:{DEMO001:c,DEMO002:structuredClone(c),DEMO003:structuredClone(c)}}
+    s.rows[2].재직구분='퇴직'
+    s.review={requests:[{code:'DEMO002',items:[{group:'가족',status:'대기'}]}]}
+    const cfg=cal.policy(true,{자녀:'21'}), inspect=date=>cal.eligible(s,cfg,date)`)
+  assert.equal(run("inspect('2025-02-27').targets.length"),0)
+  assert.equal(run("inspect('2025-02-28').targets.length"),1)
+  assert.equal(run("inspect('2025-02-28').held.has('DEMO002')"),true)
+  assert.equal(run("cal.eligible({...s,cards:{...s.cards,disabled:['가족']}},cfg,'2025-03-01').targets.length"),0)
+  assert.equal(run("cal.apply(snap)"),0)
+  assert.equal(run('data.read().raw'),null)
+  run("cal.apply(snap,{enabled:false,ages:cfg.ages})")
+  assert.equal(run("cal.events(snap.state,'2025-02').some(e=>e.title==='가족수당 기준일')"),true)
+  assert.equal(run("cal.apply(snap,cfg)"),1)
+  assert.equal(run("cal.apply(snap)"),0)
+  assert.equal(run("snap.state.cards.byCode.DEMO001.rows.가족.map(r=>r.수당여부).join()"),'부,여,여,부')
+  assert.equal(run("snap.state.cards.byCode.DEMO001.rows.가족[0].부양여부"),'여')
+  assert.equal(run("snap.state.cards.byCode.DEMO002.rows.가족[0].수당여부"),'여')
+  assert.equal(run("snap.state.logs.length"),1)
+  assert.equal(run("JSON.stringify({db,users,dept})===before"),true)
+  run("snap.state.review.requests[0].items[0].status='승인'")
+  assert.equal(run('cal.apply(snap)'),1)
+})
+
+test('가족수당 설정은 관리자만 저장하고 값 오류와 다른 창 변경 시 원본을 보존한다',()=>{
+  const run=setup()
+  run("const cal=hrScheduleData, cfg={enabled:true,ages:{자녀:18}}")
+  assert.throws(()=>run('cal.apply(snap,cfg)'),/인사팀/)
+  run('me=data.admin')
+  for (const age of ['0','-1','121','1.5','문자',''])
+    assert.throws(()=>run("cal.apply(snap,{enabled:true,ages:{자녀:'"+age+"'}})"),/나이|기준/)
+  assert.equal(run('data.read().raw'),null)
+  run("const outdated=data.read();cal.apply(snap,cfg)")
+  assert.throws(()=>run("cal.apply(outdated,{enabled:false,ages:{}})"),/다른 창/)
+  assert.equal(run('data.read().state.schedule.enabled'),true)
+})

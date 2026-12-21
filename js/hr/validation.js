@@ -52,6 +52,8 @@ const hrValidation=(()=>{
         ${r?`<div class="hva-info"><span><b>검증일</b> ${E(r.started)} ~ ${E(r.finished)}</span>
           <span><b>미처리</b> ${[1,2,3].map(i=>`<strong class="hva-l${i}">${d.levels[i]} ${stats.counts[i]}건</strong>`).join(' ')}</span>
           <span><b>검증방법</b> 검증성공 / ${r.scheduled?'자동오류검증':'수동오류검증'} / ${r.auto?'자동수정처리':'미처리'}</span>
+          ${r.contractMigration?`<span><b>구 계약 이관</b> ${r.contractMigration.excluded?'검증 제외':
+            E(d.contractModes[r.contractMigration.mode])+' · '+r.contractMigration.count+'건 생성'}</span>`:''}
           <button data-notice>검증완료알림</button></div>
           <div class="hva-layout"><section><div class="hva-bar"><h2>검증대상</h2>
             <label><input type="checkbox" data-hide ${hide?'checked':''}>정상항목제외</label></div><div data-groups></div></section>

@@ -48,9 +48,10 @@ const hrUpload=(()=>{
         button('help','주의사항')+button('card','인사기록카드')+button('codes','기초코드설정')+
         button('check','자료체크')+button('apply','변환하기','primary')
       return `<div class="hr-reg-bar"><span>가상 자료 전용 · 이 브라우저에 저장</span>${actions}
-        <details><summary>기능모음 ▾</summary><div>${button('template','양식만들기')}${button('file','파일업로드')}
+        <details><summary>기능모음 ▾</summary><div>${button('template','양식만들기')}${button('compare','빈 양식 비교')}${button('file','파일업로드')}
         ${job?'':button('undo','엑셀변환일괄삭제')}</div></details>
-        <input hidden type="file" accept=".xlsx" aria-label="엑셀 파일 선택"></div>
+        <input hidden type="file" accept=".xlsx" aria-label="엑셀 파일 선택">
+        <input hidden type="file" data-compare accept=".xlsx" aria-label="비교할 빈 엑셀 양식"></div>
         <div class="hr-filters"><div class="hr-filterrow">${fields.map(k=>`<div class="hr-filter">${k}
           <button data-pick="${k}" aria-label="${k} 코드도움"><span>${E(filters[k]?.join(', ') || '전체')}</span>${ic('search')}</button></div>`).join('')}
           <div class="hu-actions">${button('reset','초기화')}${button('search',ic('search')+' 조회','primary')}</div>
@@ -140,7 +141,7 @@ const hrUpload=(()=>{
         ${info?`<p>${infoNote}</p>`:''}
         <label><input type="checkbox" data-all> 전체 선택</label>
         <div class="hc-checks">${available().map(g=>`<label>${box(`value="${g}" name="group"`,g,chosen.length?chosen.includes(g):active===g)} ${names(g)}</label>`).join('')}</div>
-        <p>시트 이름, 제목 행과 열 순서를 유지하세요. 가상 사원코드(예시 DEMO001)를 사용하고 날짜는 YYYY-MM-DD 형식으로 입력하세요.</p>
+        <p>시트 이름과 첫 행의 열 제목을 유지하세요. 순서가 다른 열은 제목으로 연결합니다. 가상 사원코드(예시 DEMO001)를 사용하고 날짜는 YYYY-MM-DD 형식으로 입력하세요.</p>
         <p>4MB 이하의 .xlsx 파일만 올릴 수 있으며, 대기 목록은 최대 1,000행입니다. 수식은 값으로 바꾸세요.</p>`,form=>{
         const list=[...form.querySelectorAll('[name=group]:checked')].map(el=>el.value)
         if (!list.length) throw Error('양식을 만들 항목을 선택하세요.')
@@ -236,11 +237,20 @@ const hrUpload=(()=>{
       resetView(batch[0].group)
       find(`[data-id="${batch[0].id}"] [data-key]`)?.focus()
     }
-    async function upload(file) {
+    async function upload(file,compareOnly) {
       if (!file) return
       try {
-        const {rows,date1904}=await hrWorkbook.read(file,data.templates(available()))
+        const result=await hrWorkbook.read(file,data.templates(available()),compareOnly)
         if (!root.isConnected || !reg.isAdmin()) return
+        if (compareOnly) {
+          const good=result.filter(r=>r.ok).length
+          dialog('빈 양식 비교',`<p>시트 ${result.length}개 중 ${good}개가 체험판 열 구성과 호환됩니다. 사원 자료와 대기 목록은 변경하지 않았습니다.</p>
+            <table><thead><tr><th>시트</th><th>비교 결과</th></tr></thead><tbody>
+            ${result.map(r=>`<tr><th>${E(r.group)}</th><td>${E(r.description)}</td></tr>`).join('')}</tbody></table>
+            <p>이 파일에 포함된 시트 이름과 첫 행만 비교했습니다. 실제 코드값은 가상 자료로 별도 검증하세요.</p>`)
+          return
+        }
+        const {rows,date1904}=result
         add(rows,date1904)
         toast(rows.length+'건을 불러왔습니다. '+(job?'일괄오류검증':'자료체크')+'을 실행하세요.')
       } catch(err) {if (root.isConnected) dialog('오류안내','<p>'+E(err.message)+'</p>')}
@@ -272,6 +282,7 @@ const hrUpload=(()=>{
           case 'reset': filters={};search={};resetView();break
           case 'search': search={...filters};resetView();break
           case 'template': template();break
+          case 'compare': find('[data-compare]').click();break
           case 'file': find('[type=file]').click();break
           case 'help': help();break
           case 'card': hrInfo.card();break
@@ -290,7 +301,7 @@ const hrUpload=(()=>{
     }
     root.onchange=e=>{
       const el=e.target,d=el.dataset
-      if (el.type==='file') {upload(el.files[0]);el.value='';return}
+      if (el.type==='file') {upload(el.files[0],'compare' in el.dataset);el.value='';return}
       if ('groups' in d || d.group) {
         for (const g of d.group?[d.group]:visibleGroups()) selected(groups,g,el.checked)
         for (const input of root.querySelectorAll('[data-group]')) input.checked=groups.has(input.dataset.group)
