@@ -147,12 +147,18 @@ const hrPayrollData=(()=>{
       }
     } else if (action===actions[1]) {
       ensure(['인사기록카드','연말정산자료입력'].includes(source),'자료구분을 선택하세요.')
-      const family=source==='인사기록카드'?hrCardData.get(state,p).rows.가족:hrCardData.dependents(p,+today().slice(0,4)-1)
-      if (!family.length) return
-      const count=String(family.filter(r=>r.부양여부==='여').length)
+      const fromCard=source==='인사기록카드'
+      const family=fromCard?hrCardData.get(state,p).rows.가족:hrCardData.dependents(p,+today().slice(0,4)-1)
+      // 카드 자체는 다른 항목 때문에 생길 수도 있다. 가족 이력이 있어야 빈 목록을 0명으로 반영한다.
+      if (!family.length && !(fromCard && Number(p.부양가족수)>0 && state.logs.some(log=>
+        log.code===p.사원코드 && log.changes?.some(c=>c.field==='가족')))) return
+      const dependents=family.filter(r=>r.부양여부==='여')
+      const unique=new Set(dependents.map(r=>hrCardData.recordKey('가족',r)))
+      const count=String(unique.size)
       if (p.부양가족수===count) return
       next.부양가족수=count
       notes.push('부양가족 '+(p.부양가족수 || '0')+'명 → '+count+'명')
+      if (unique.size<dependents.length) notes.push('동일 내역 '+(dependents.length-unique.size)+'건 제외')
     } else if (action===actions[2]) {
       const latest=next.책정임금?.at(-1)
       if (!latest) return

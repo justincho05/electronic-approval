@@ -391,3 +391,217 @@ test('23개 양식 중 인사발령만 열 순서를 고정하고 모든 양식�
   }
   assert.equal(run('reg.read().raw'),null)
 })
+
+const changes={가족:'직업',학력:'전공',자격면허:'발행기관',외국어:'시행기관',동호회:'역할',추천:'직장명'}
+
+function recordSetup(group='가족') {
+  const run=setup()
+  run(`me=reg.admin
+    const g='${group}',changeColumn='${changes[group]}',rev=hrReviewData,req=hrRequestData
+    const upload=(snap,values={})=>{
+      const [r]=u.stage(snap,[item(g,values)])
+      const selected=new Set([r.id])
+      if (u.check(snap,selected).length || u.check(snap,selected,true).length) throw Error('자료 확인')
+    }
+    const submit=(index,remove=false)=>{
+      me=0
+      const screen=reg.personalRequest(),r=screen.groups[g].rows[index]
+      if (remove) r.op='삭제'
+      else r.values[changeColumn]='수정값'
+      const sent=reg.personalRequest(screen,{action:'submit',entries:req.entries(screen)})
+      me=reg.admin
+      return sent.groups[g].rows.map(r=>r.links.length).join()
+    }
+    const saved=()=>reg.read().state.cards.byCode.DEMO001.rows[g]
+    const decide=(id=1,status='승인')=>rev.decide(rev.read(),[[id,0]],status)
+    const matching=()=>{me=0;const rows=reg.personalRequest().groups[g].rows;me=reg.admin;return rows.map(r=>r.links.length).join()}`)
+  return run
+}
+
+for (const group of Object.keys(changes)) {
+  test(group+' 삭제신청 뒤 같은 값을 재업로드해도 새 행에 표시하거나 승인하지 않는다',()=>{
+    const run=recordSetup(group)
+    run(`upload(s);submit(0,true)
+      const other=reg.read()
+      u.undo(other,[g],today(),true)
+      upload(other)
+      const before=reg.read().raw`)
+    assert.equal(run('matching()'),'0')
+    assert.throws(()=>run('decide()'),/원본/)
+    assert.equal(run('reg.read().raw===before'),true)
+    assert.equal(run('saved()[0]._uploadId'),2)
+  })
+
+  test(group+' 중복은 파일 안과 기존 카드에서 막고 다른 값과 다른 사원은 허용한다',()=>{
+    const run=recordSetup(group)
+    run(`u.stage(s,[item(g),item(g),item(g,{[changeColumn]:'다름'}),item(g,{사원코드:'DEMO002'})])`)
+    assert.equal(run('checkAll().map(r=>r.id).join()'),'2')
+    assert.match(run('pending()[1].error'),/중복/)
+    run('u.remove(s,new Set([2]));checkAll();checkAll(true);u.stage(s,[item(g)])')
+    assert.equal(run('getCard().rows[g].length'),2)
+    assert.match(run('checkAll()[0].error'),/중복/)
+    assert.throws(()=>run('const c=getCard();c.rows[g].push({...samples[g]});saveCard(c)'),/중복/)
+  })
+
+  test(group+' 구버전 중복 행의 변경·반려·재요청은 선택한 업로드 원본에만 연결한다',()=>{
+    const run=recordSetup(group)
+    run(`upload(s)
+      const c=getCard()
+      c.rows[g].push({...c.rows[g][0],_uploadId:2})
+      reg.write(s,{...s.state,uploadSequence:2,cards:{byCode:{DEMO001:c}}})`)
+    assert.equal(run('submit(1)'),'0,1')
+    run("decide(1,'반려')")
+    assert.equal(run('matching()'),'0,1')
+    run(`me=0
+      const retryScreen=reg.personalRequest()
+      retryScreen.groups[g].rows[1].values[changeColumn]='재요청'
+      reg.personalRequest(retryScreen,{action:'submit',entries:req.entries(retryScreen)})
+      me=reg.admin`)
+    assert.equal(run('matching()'),'0,1')
+    run('decide(2)')
+    assert.equal(run('saved()[0]._uploadId'),1)
+    assert.equal(run('saved()[0][changeColumn]'),undefined)
+    assert.equal(run('saved()[1][changeColumn]'),'재요청')
+    assert.equal(run('saved()[1]._uploadId'),undefined)
+  })
+}
+
+test('수기 원본도 신청 뒤 삭제·재생성하면 같은 내용으로 대체 승인하지 않는다',()=>{
+  const run=recordSetup()
+  run(`const c=getCard();c.rows.가족.push({...samples.가족});saveCard(c)
+    submit(0)
+    const other=reg.read(),p=other.state.rows[0],draft=d.get(other.state,p)
+    const save=()=>d.commit(other,[{person:p,card:draft}],'인사기록카드')
+    draft.rows.가족=[];save()
+    draft.rows.가족.push({...samples.가족});save()`)
+  assert.throws(()=>run('decide()'),/원본/)
+  assert.equal(run('saved()[0].직업'),undefined)
+})
+
+test('가족 중복은 한 명만 집계하고, 마지막 행 삭제 후에는 선택 반영으로 0명을 저장한다',()=>{
+  for (const path of ['직접','승인','일괄삭제']) {
+    const run=recordSetup()
+    run(`upload(s,{부양여부:'여'})
+      const pay=hrPayrollData,opts={source:'인사기록카드'}, payAction='부양가족반영'
+      const apply=snap=>pay.apply(snap,payAction,opts,['DEMO001'])
+      const peek=snap=>pay.preview(snap.state,snap.state.rows[0],payAction,opts)
+      const duplicate=structuredClone(s)
+      const dupRows=duplicate.state.cards.byCode.DEMO001.rows.가족
+      dupRows.push({...dupRows[0],_uploadId:2})`)
+    assert.equal(run('peek(duplicate).next.부양가족수'),'1')
+    run("dupRows[1].생년월일='2010-01-02'")
+    assert.equal(run('peek(duplicate).next.부양가족수'),'2')
+    run('apply(s)')
+    if (path==='직접') run('const c=getCard();c.rows.가족=[];saveCard(c)')
+    if (path==='승인') run('submit(0,true);decide()')
+    if (path==='일괄삭제') run("u.undo(s,[g],today(),true)")
+    run('const last=reg.read()')
+    assert.equal(run('last.state.rows[0].부양가족수'),'1')
+    assert.equal(run('peek(last)?.next.부양가족수'),'0',path)
+    run('apply(last)')
+    assert.equal(run('reg.read().state.rows[0].부양가족수'),'0')
+    assert.equal(run('peek(last)'),undefined)
+  }
+})
+
+test('가족을 입력한 적이 없는 카드와 비어 있는 연말정산 자료는 기존 인원수를 지우지 않는다',()=>{
+  const run=recordSetup()
+  run(`reg.save(s,{...employee(),부양가족수:'3'})
+    const c=getCard();c.info.취미='가상';saveCard(c)
+    const peek=(p,source)=>hrPayrollData.preview(s.state,p,'부양가족반영',{source})`)
+  assert.equal(run("peek(employee(),'인사기록카드')"),undefined)
+  assert.equal(run("peek({...s.state.rows[2],부양가족수:'3'},'연말정산자료입력')"),undefined)
+})
+
+test('일반·프로젝트·단시간 계약의 대체사유와 코드를 거부하고 정정 후 재검사한다',()=>{
+  for (const code of ['001','005','006']) {
+    const run=setup()
+    run(`me=reg.admin;const contract={고용목적코드:'${code}',대체대상자코드:''}
+      u.stage(s,[item('계약정보',{...contract,대체사유:'예시'}),item('계약정보',{...contract,대체사유코드:'예시코드'})])`)
+    assert.equal(run('checkAll().filter(r=>/대체사유/.test(r.error)).length'),2)
+    assert.throws(()=>run('checkAll(true)'),/정상/)
+    run("u.remove(s,new Set([2]));u.edit(s,1,'대체사유','')")
+    assert.throws(()=>run('checkAll(true)'),/정상/)
+    run('checkAll();checkAll(true)')
+    assert.equal(run('employee().계약[0].대체사유'),'')
+  }
+})
+
+test('대체 계약은 사유와 코드를 유지하고 일반으로 변경하면 두 값과 대체대상자를 함께 해제한다',()=>{
+  const run=setup()
+  run(`me=reg.admin;u.stage(s,[item('계약정보',{대체사유코드:'예시코드',대체사유:'예시'})])
+    checkAll();checkAll(true)
+    const row=structuredClone(employee().계약[0])`)
+  assert.equal(run('row.대체사유코드'),'예시코드')
+  assert.equal(run('row.대체사유'),'예시')
+  run("row.고용목적='일반';reg.save(s,{...employee(),계약:[row]})")
+  assert.equal(run('employee().계약.some(r=>r.대체대상자 || r.대체사유코드 || r.대체사유)'),false)
+})
+
+test('원본 교체 후 일괄 변경승인이 실패해도 다른 항목과 대기 상태가 보존된다',()=>{
+  const run=recordSetup()
+  run(`upload(s)
+    me=0
+    const screen=reg.personalRequest()
+    screen.groups.인적정보.rows[0].values.전화번호='테스트'
+    screen.groups.가족.rows[0].values.직업='바꿀값'
+    reg.personalRequest(screen,{action:'submit',entries:req.entries(screen)})
+    me=reg.admin
+    const other=reg.read()
+    u.undo(other,[g],today(),true)
+    upload(other)
+    const before=reg.read().raw`)
+  assert.throws(()=>run("rev.decide(rev.read(),[[1,0],[1,1]],'승인')"),/원본/)
+  assert.equal(run('reg.read().raw===before'),true)
+  assert.equal(run('saved()[0].직업'),undefined)
+  assert.equal(run("rev.read().state.review.requests[0].items.every(rev.pending)"),true)
+})
+
+test('기존 경력 신청의 업로드 번호는 계속 처리하고 원본 번호 없는 과거 신청은 반려할 수 있다',()=>{
+  const run=recordSetup()
+  run(`me=reg.admin;u.stage(s,[item('경력'),item('가족')]);checkAll();checkAll(true)
+    me=0
+    const screen=reg.personalRequest()
+    screen.groups.경력.rows[0].values.담당업무='가상업무'
+    screen.groups.가족.rows[0].op='삭제'
+    reg.personalRequest(screen,{action:'submit',entries:req.entries(screen)})
+    me=reg.admin
+    const other=reg.read(),[family,career]=other.state.review.requests[0].items
+    delete family.recordId
+    delete career.recordId
+    career.careerUploadId=1
+    reg.write(other,other.state)`)
+  assert.equal(run('matching()'),'0')
+  assert.throws(()=>run('decide()'),/원본 번호/)
+  run("decide(1,'반려');rev.decide(rev.read(),[[1,1]],'승인')")
+  assert.equal(run('saved().length'),1)
+  assert.equal(run('reg.read().state.cards.byCode.DEMO001.rows.경력[0].담당업무'),'가상업무')
+})
+
+test('재검사 사이에 동일 가족이 저장되면 묶음 변환을 보류하고 신청에서도 같은 변경을 중복 제출할 수 없다',()=>{
+  const run=recordSetup()
+  run(`u.stage(s,[item(g),item('학력')]);checkAll()
+    const c=getCard();c.rows.가족.push({...samples.가족,성명:' 가상가족 '});saveCard(c)`)
+  assert.match(run("checkAll(true)[0].error"),/중복/)
+  assert.equal(run('getCard().rows.학력.length'),0)
+  run(`c.rows.가족.push({...samples.가족,직업:'예시'})
+    saveCard(c)
+    me=0
+    const screen=reg.personalRequest()
+    screen.groups.가족.rows[1].values.직업=''
+    const before=reg.read().raw`)
+  assert.throws(()=>run("reg.personalRequest(screen,{action:'submit',entries:req.entries(screen)})"),/중복/)
+  assert.equal(run('reg.read().raw===before'),true)
+})
+
+test('원본 번호마저 같은 구버전 자료는 신청 대상과 승인 대상을 추측하지 않는다',()=>{
+  const run=recordSetup()
+  run(`upload(s);submit(0,true)
+    const other=reg.read(),list=other.state.cards.byCode.DEMO001.rows.가족
+    list.push({...list[0]})
+    reg.write(other,other.state)`)
+  assert.equal(run('matching()'),'0,0')
+  assert.throws(()=>run('decide()'),/원본/)
+  assert.throws(()=>run('submit(1)'),/중복/)
+  assert.equal(run('saved().length'),2)
+})

@@ -13,6 +13,7 @@ const hrCardData=(()=>{
   const sections=[Object.keys(groups),additional,lookups]
   const names=g=>g==='상벌관리'?['포상','징계']:[g]
   const tables=additional.flatMap(names)
+  const changeTables=['가족','학력','경력','자격면허','외국어','동호회','추천']
   const columns=Object.fromEntries(Object.entries(hrRecords.columns).map(([g,c])=>[g,c.split(' ')]))
   const codes={
     학교명:['HY.학교','예시대학교','가상고등학교'],자격종류명:['H9.자격면허','예시 자격'],외국어시험:['H0.어학시험','예시 어학시험'],
@@ -59,15 +60,20 @@ const hrCardData=(()=>{
       return v
     }))
   }
-  function checkCareers(before,rows) {
+  // 같은 사원의 입력 열 전체가 같은 경우만 중복이다. 이름이나 학교만으로 합치지 않는다.
+  function recordKey(g,row) {
+    if (g==='경력') return careerKey(row)
+    return JSON.stringify(columns[g].map(k=>String(row[k]??'').trim()))
+  }
+  function checkDuplicates(g,before,rows) {
     const counts=new Map(),allowed=new Map()
     for (const r of before) {
-      const key=careerKey(r)
+      const key=recordKey(g,r)
       allowed.set(key,(allowed.get(key) || 0)+1)
     }
     for (const r of rows) {
-      const key=careerKey(r), n=(counts.get(key) || 0)+1
-      if (n>(allowed.get(key) || 1)) throw Error('경력 중복입니다. 동일한 경력은 한 행만 남겨 주세요.')
+      const key=recordKey(g,r), n=(counts.get(key) || 0)+1
+      if (n>(allowed.get(key) || 1)) throw Error(g+' 중복입니다. 동일한 내역은 한 행만 남겨 주세요.')
       counts.set(key,n)
     }
   }
@@ -180,7 +186,7 @@ const hrCardData=(()=>{
         for (const g of tables) {
           const old=before.rows[g], next=card.rows[g]
           if (JSON.stringify(old)===JSON.stringify(next)) continue
-          if (g==='경력') checkCareers(old,next)
+          if (changeTables.includes(g)) checkDuplicates(g,old,next)
           for (const r of next) {
             if (old.some(o=>JSON.stringify(o)===JSON.stringify(r))) continue
             const msg=error(g,r)
@@ -243,7 +249,7 @@ const hrCardData=(()=>{
     }
     return card
   }
-  return {tabs,groups,additional,lookups,sections,names,tables,columns,codes,numberFields,derived,dateFields,
+  return {tabs,groups,additional,lookups,sections,names,tables,changeTables,recordKey,columns,codes,numberFields,derived,dateFields,
     options,enabled,career,careerKey,calculate,displayRows,error,get,summary,queryRows,tenureDays,project,history,update,commit,
     removeImported,inspect,dependents,reflect}
 })()

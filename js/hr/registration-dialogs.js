@@ -46,6 +46,7 @@ const hrRegistrationDialogs = (() => {
   function periods(kind,people,p,apply) {
     const legacy=kind==='계약' && data.legacyContract(p)
     const rows=legacy?[legacy]:structuredClone(p[kind])
+    if (kind==='계약') rows.forEach(data.clearReplacement)
     const titles={계약:'계약직정보',휴직:'휴직정보',수습:'수습적용',중도정산:'중도정산이력',퇴직연금:'퇴직연금'}
     const fields={
       계약:['시작일','종료일','고용목적','대체대상자','대체사유','종료사유','전환일','비고'],
@@ -94,7 +95,7 @@ const hrRegistrationDialogs = (() => {
       const row=rows[e.target.closest('fieldset').dataset.row]
       row[e.target.name]=e.target.value
       if (e.target.name==='고용목적') {
-        if (!data.replacements.includes(row.고용목적)) {row.대체대상자='';row.대체사유=''}
+        data.clearReplacement(row)
         draw()
       }
     }

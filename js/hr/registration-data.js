@@ -136,6 +136,10 @@ const hrRegistrationData = (() => {
     return new Date(Date.UTC(y,m+2,0)).toISOString().slice(0,10)
   }
   const replacements=['출산전후휴가대체','육아휴직대체','질병/휴직대체']
+  function clearReplacement(row) {
+    if (replacements.includes(row.고용목적)) return
+    for (const k of ['대체대상자','대체사유코드','대체사유']) if (row[k]) row[k]=''
+  }
   function periodError(kind,list,p) {
     for (const [index,row] of list.entries()) {
       const {시작일:start,종료일:end}=row
@@ -202,7 +206,10 @@ const hrRegistrationData = (() => {
     if (!identity || identity.사원코드!==p.사원코드 || identity.사원시퀀스!==p.사원시퀀스)
       throw Error('사원코드와 사원시퀀스를 확인하세요.')
     p.사원명=p.사원명.trim()
-    if (p.계약.length || old?.계약.length) setContracts(p,p.계약)
+    if (p.계약.length || old?.계약.length) {
+      if (JSON.stringify(p.계약)!==JSON.stringify(old?.계약)) p.계약.forEach(clearReplacement)
+      setContracts(p,p.계약)
+    }
     hrPayrollData.checkHistory(old,p,state)
     const error=errors(p)[0]
     if (error) throw Error(error.msg)
@@ -219,7 +226,7 @@ const hrRegistrationData = (() => {
     return true
   }
   return {key,admin,isAdmin,read,write,personalRequest,personalProfile,save,project,blank,options,codeNumber,codes,timeCodes,tabs,
-    legacyContract,setContracts,periodError,contractLimit,replacements,latest,errors,validDate,tabOrder}
+    legacyContract,setContracts,periodError,contractLimit,replacements,clearReplacement,latest,errors,validDate,tabOrder}
 })()
 
 // 등록과 기록카드에서 공유하는 인사 전용 일정. 직원 DB나 급여 원장에는 쓰지 않는다.

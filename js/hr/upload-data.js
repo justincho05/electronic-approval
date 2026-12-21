@@ -103,7 +103,10 @@ const hrUploadData=(()=>{
       const other=people(state,v.대체대상자코드)
       requireValue(other && other.사원코드!==v.사원코드 && other.사원명===v.대체대상자,
         '002~004는 다른 사원의 대체대상자코드와 이름이 필요합니다.')
-    } else requireValue(!v.대체대상자코드 && !v.대체대상자,'대체 고용인 경우에만 대체대상자를 입력하세요.')
+    } else {
+      requireValue(!v.대체대상자코드 && !v.대체대상자,'대체 고용인 경우에만 대체대상자를 입력하세요.')
+      requireValue(!v.대체사유코드 && !v.대체사유,'002~004 이외의 계약은 대체사유코드와 대체사유를 비워 주세요.')
+    }
     return {시작일:v.계약시작일,종료일:v.계약종료일,고용목적:purpose==='일반기간제'?'일반':purpose,
       대체대상자:v.대체대상자코드,대체사유코드:v.대체사유코드,대체사유:v.대체사유,
       종료사유코드:v.종료사유코드,종료사유:v.종료사유,전환일:v.전환일,비고:v.비고}
@@ -126,7 +129,7 @@ const hrUploadData=(()=>{
     return {발령호수:v.발령호수,발령일자:v.발령일자,제목:v.발령제목,발령종목:v.발령항목,발령내역:v.발령내역,
       발령전정보:v.발령전정보,발령후정보:v.발령후정보,발령자:v.발령자,발령타입:v.발령타입,적요:v.적요}
   }
-  // 공통 발령 정보는 호수별로, 발령 내역과 경력은 사원별로 비교한다.
+  // 공통 발령 정보는 호수별로, 발령 내역과 변경신청 대상은 사원별로 비교한다.
   const appointmentKey=r=>JSON.stringify([r.발령호수,r.발령종목,r.발령내역,r.발령전정보 || '',r.발령후정보 || '',r.적요 || ''])
   function checkUnique(seen,list,row,keyOf,group) {
     if (!seen.has(list)) seen.set(list,new Set(list.map(keyOf)))
@@ -226,7 +229,7 @@ const hrUploadData=(()=>{
           c.info[key]=value
         }
       } else {
-        if (name==='경력') checkUnique(seen.rows,c.rows[name],row,card.careerKey,name)
+        if (card.changeTables.includes(name)) checkUnique(seen.rows,c.rows[name],row,r=>card.recordKey(name,r),name)
         c.rows[name].push({...row,...meta})
       }
     }

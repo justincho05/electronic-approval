@@ -84,7 +84,7 @@ const hrPayrollDialogs=(()=>{
   function batch(snapshot,people,action,done) {
     const [exclude,family]=data.actions
     const help=action===exclude?'기준일에 만 18세 미만 또는 60세 이상인 국민연금 대상자와 입사 시 만 65세 이상인 고용보험 대상자를 조회합니다. 생년월일이 없으면 제외하며 선택한 보험의 금액과 산정값은 지워집니다.':
-      action===family?'부양여부가 여인 가족 수를 급여정보에 반영합니다. 원본 가족 내역은 유지됩니다.':
+      action===family?'부양여부가 여인 가족을 집계합니다. 모든 항목이 같은 기록은 한 번만 세고, 카드에서 마지막 가족을 삭제한 경우 0명으로 반영할 수 있습니다. 원본 가족 내역은 유지됩니다.':
       'PD.책정임금의 새 항목만 최근 계약에 0원으로 추가합니다. 기존 금액과 이전 계약은 유지됩니다. F80 통상일급과 F90 통상시급은 제외합니다.'
     const filter=action===exclude?`<label>해제 기준일<input type="date" name="day" value="${today()}" required></label>`:
       action===family?`<label>자료구분<select name="source"><option>인사기록카드</option><option value="연말정산자료입력">연말정산자료입력 (${+today().slice(0,4)-1}년 예시)</option></select></label>`:''
