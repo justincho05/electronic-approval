@@ -28,7 +28,7 @@ const hrRequestData=(()=>{
       const rows=d.table(g)?current.map((v,n)=>row(g,v,n)):[row(g,current,0)]
       const choices=Object.fromEntries(fields.map(k=>[k,d.choices(s,g,k,p)]))
       groups[g]={fields,choices,rows,editable:cfg.editable.filter(k=>!d.fixed(k)),required:cfg.required,
-        auto:settings.use && cfg.auto}
+        auto:d.automatic(settings,g)}
       for (const i of items.filter(i=>i.group===g && active(i))) {
         let target=rows[0]
         if (d.table(g)) {

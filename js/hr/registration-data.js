@@ -221,3 +221,118 @@ const hrRegistrationData = (() => {
   return {key,admin,isAdmin,read,write,personalRequest,personalProfile,save,project,blank,options,codeNumber,codes,timeCodes,tabs,
     legacyContract,setContracts,periodError,contractLimit,replacements,latest,errors,validDate,tabOrder}
 })()
+
+// 등록과 기록카드에서 공유하는 인사 전용 일정. 직원 DB나 급여 원장에는 쓰지 않는다.
+const hrScheduleData=(()=>{
+  const reg=hrRegistrationData
+  const requireAdmin=()=>{if (!reg.isAdmin()) throw Error('인사팀 권한을 확인하세요.')}
+  const relations=()=>hrCardData.options({},'관계')
+  const iso=d=>d.toISOString().slice(0,10)
+  function shift(date,days) {
+    const d=new Date(date)
+    d.setUTCDate(d.getUTCDate()+days)
+    return iso(d)
+  }
+  function anniversary(date,year) {
+    if (!reg.validDate(date) || year<+date.slice(0,4)) return
+    const value=year+date.slice(4)
+    return reg.validDate(value)?value:date.endsWith('-02-29')?year+'-02-28':undefined
+  }
+  function settings(state) {
+    const cfg=state.schedule || {}
+    return {enabled:cfg.enabled===true,ages:Object.fromEntries(relations().map(k=>[k,cfg.ages?.[k]??'']))}
+  }
+  function cutoff(row,ages) {
+    const age=ages[row.관계]
+    if (row.수당여부!=='여' || !relations().includes(row.관계) ||
+        !Number.isInteger(age) || age<1 || age>120 || !reg.validDate(row.생년월일)) return
+    return anniversary(row.생년월일,+row.생년월일.slice(0,4)+age)
+  }
+  // 일정별 사원코드를 중복 없이 모은다. 같은 날의 서로 다른 일정은 각각 고를 수 있다.
+  function events(state,month,people=state.rows) {
+    requireAdmin()
+    const grouped=new Map(),year=+month.slice(0,4), cfg=settings(state)
+    for (const p of people) {
+      const code=p.사원코드
+      function add(date,title) {
+        if (!date || !reg.validDate(date) || !date.startsWith(month+'-')) return
+        const key=date+'/'+title
+        if (!grouped.has(key)) grouped.set(key,{date,title,codes:new Set()})
+        grouped.get(key).codes.add(code)
+      }
+      add(p.입사일,'입사')
+      add(p.퇴사일,'퇴사')
+      if (p.재직구분!=='퇴직') {
+        if (p.양음력==='양력') add(anniversary(p.생년월일,year),'생일')
+        if (year>+p.입사일?.slice(0,4)) add(anniversary(p.입사일,year),'입사기념일')
+      }
+      const legacy=reg.legacyContract(p)
+      for (const r of legacy?[legacy]:p.계약) add(r.종료일,'계약 종료')
+      for (const r of p.수습) add(r.종료일,'수습 종료')
+      for (const r of p.휴직) {
+        add(r.시작일,'휴직 시작')
+        add(r.종료일,'휴직 종료')
+      }
+      if (p.재직구분!=='퇴직' && hrCardData.enabled(state,'가족')) {
+        const rows=state.cards?.byCode?.[code]?.rows.가족 || []
+        for (const r of rows) add(cutoff(r,cfg.ages),'가족수당 기준일')
+      }
+    }
+    return [...grouped.values()].sort((a,b)=>a.date.localeCompare(b.date) || a.title.localeCompare(b.title,'ko'))
+  }
+  function policy(enabled,values) {
+    const ages={}
+    for (const relation of relations()) {
+      const value=String(values[relation]??'').trim()
+      if (!value) continue
+      if (!/^[1-9]\d{0,2}$/.test(value) || +value>120) throw Error(relation+' 기준은 만 1~120세로 입력하세요.')
+      ages[relation]=Number(value)
+    }
+    if (enabled && !Object.keys(ages).length) throw Error('자동 해제할 관계와 기준 나이를 하나 이상 지정하세요.')
+    return {enabled:enabled===true,ages}
+  }
+  function eligible(state,cfg,date=today()) {
+    requireAdmin()
+    const targets=[],held=new Set()
+    if (!hrCardData.enabled(state,'가족')) return {targets,held}
+    const waiting=new Set((state.review?.requests || []).filter(r=>r.items.some(i=>i.group==='가족' &&
+      (hrReviewData.pending(i) || i.status==='반려' && !i.replacedBy))).map(r=>r.code))
+    for (const p of state.rows) {
+      const code=p.사원코드
+      if (p.재직구분==='퇴직' || !reg.validDate(p.입사일) || p.입사일>date || p.퇴사일 && p.퇴사일<=date) continue
+      const rows=state.cards?.byCode?.[code]?.rows.가족 || []
+      rows.forEach((r,index)=>{
+        const due=cutoff(r,cfg.ages)
+        if (!due || due>date) return
+        if (waiting.has(code)) held.add(code)
+        else targets.push({code,index,due})
+      })
+    }
+    return {targets,held}
+  }
+  function apply(snapshot,options) {
+    requireAdmin()
+    const {state}=snapshot
+    const cfg=options?policy(options.enabled,options.ages):settings(state)
+    if (!options && !cfg.enabled) return 0
+    const {targets}=cfg.enabled?eligible(state,cfg):{targets:[]}
+    if (!options && !targets.length) return 0
+    const next={...state}
+    if (options) next.schedule=cfg
+    if (targets.length) {
+      const byCode={...state.cards.byCode}, logs=[],at=now()
+      for (const {code,index} of targets) {
+        if (byCode[code]===state.cards.byCode[code]) byCode[code]=structuredClone(byCode[code])
+        const r=byCode[code].rows.가족[index]
+        r.수당여부='부'
+        logs.push({code,at,actor:users[me],action:'인사스케줄 가족수당 자동 해제',
+          changes:[{field:'가족 '+(index+1)+'행 수당여부',before:'여',after:'부'}]})
+      }
+      next.cards={...state.cards,byCode}
+      next.logs=[...logs,...state.logs]
+    }
+    reg.write(snapshot,next)
+    return targets.length
+  }
+  return {events,shift,settings,relations,policy,eligible,apply}
+})()

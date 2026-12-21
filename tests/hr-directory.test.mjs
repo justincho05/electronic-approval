@@ -153,3 +153,16 @@ test('가족은 전체선택과 분리된 명시적 허용 후 관리대상에 �
   assert.doesNotMatch(run("rule.hr=true;grant();family(false);base()"),/가족 상세보기/)
   assert.doesNotMatch(run("family(true);snap.state.cards.disabled=['가족'];grant();base()"),/가족 상세보기/)
 })
+
+test('조회항목 미리보기는 사용자 데이터 없이 공개 대상별 탭과 열·임금 범위를 보여 준다',()=>{
+  const run=setup()
+  run("const tabsPreview=hrViews.previewTabs")
+  const employee=run("tabsPreview(false,['가족','책정임금'],'현재','가족')")
+  assert.match(employee,/가족.*책정임금.*관계/s)
+  assert.doesNotMatch(employee,/성명|등록번호|생년월일|undefined/)
+  assert.match(run("tabsPreview(true,['가족'],'전체','가족')"),/관계.*생년월일/)
+  assert.match(run("tabsPreview(false,['책정임금'],'전체')"),/조회범위 · 전체/)
+  assert.doesNotMatch(run("tabsPreview(true,['인적사항'],'현재')"),/DEMO|example.invalid|undefined/)
+  assert.match(run("tabsPreview(false,[],'현재')"),/선택한 조회 항목이 없습니다/)
+  assert.equal(run('reg.read().raw'),null)
+})

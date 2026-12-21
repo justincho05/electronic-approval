@@ -95,7 +95,7 @@ const hrViews = (() => {
       <tbody>${rows.map(r=>`<tr>${titles.map(c=>`<td>${E(recordValue(c,r[c],personal))}</td>`).join('')}</tr>`).join('')}</tbody></table>
     </div>${rows.length?'':empty()}`
   }
-  function detail(p, personal, section='인적사항') {
+  function detail(p, personal, section='인적사항', previewOnly=false) {
     const allowed = p.sections || ['인적사항']
     if (!allowed.length) return empty()
     if (!allowed.includes(section)) section=allowed[0]
@@ -105,7 +105,7 @@ const hrViews = (() => {
     const buttons = allowed.map(name=>`<button type="button" data-section="${name}" aria-pressed="${section===name}">
       ${ic(icons[name] || 'file',17)}${name}</button>`).join('')
     const records = p.records || {}
-    const extra=personal && section==='인적사항'?hrRequestData.approved(p):{}
+    const extra=personal && !previewOnly && section==='인적사항'?hrRequestData.approved(p):{}
     const added=Object.keys(extra)
     const content = section==='인적사항'
       ? `<h2>${ic('user',18)} 인적사항</h2>${fields(personal?privateRows:employeeRows,p.info)}`+
@@ -126,5 +126,9 @@ const hrViews = (() => {
     return tabs(['사용자기본정보','인사정보조회','상세정보'],tab)+
       (tab==='사용자기본정보' ? hrPersonal.profile(p,draft) : tab==='인사정보조회' ? overview(p) : detail(p,true,section))
   }
-  return {empty, employee, personal,fields}
+  // 설정 미리보기는 직원 조회나 승인 자료를 읽지 않고 탭과 열만 그린다.
+  function previewTabs(personal,sections,wageRange,section) {
+    return sections.length?detail({sections,info:{},wageRange},personal,section,true):'<p>선택한 조회 항목이 없습니다.</p>'
+  }
+  return {empty, employee, personal,fields,previewTabs}
 })()

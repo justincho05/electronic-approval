@@ -91,7 +91,8 @@ const hrValidationData=(()=>{
   }
   const catalog=g=>rules.filter(r=>r.targets.includes(g))
   const byId=id=>rules.find(r=>r.id===id)
-  const defaults=()=>({enabled:false,cycle:'매일',weekday:1,day:1,auto:false,notice:['완료'],message:['완료'],
+  const contractModes={follow:'자동오류수정 따름',create:'첫 계약 자동 생성',check:'검증만'}
+  const defaults=()=>({enabled:false,cycle:'매일',weekday:1,day:1,auto:false,contractMode:'follow',notice:['완료'],message:['완료'],
     content:'인사데이터검증이 완료되었습니다. 오류내역을 확인하세요.',sender:me,receivers:[me],since:today()})
   function examples() {
     const sample=(사원코드,사원명,사업장)=>({사원코드,사원명,사업장,사원시퀀스:사원코드,내외국인여부:'내국인',
@@ -180,6 +181,7 @@ const hrValidationData=(()=>{
     return value
   }
   function configure(snap,settings) {
+    if (!Object.hasOwn(contractModes,settings.contractMode??'follow')) throw Error('계약 이관 방법을 확인하세요.')
     if (settings.enabled && (!settings.receivers.length || !users[settings.sender])) throw Error('발신자와 수신자를 선택하세요.')
     transaction(snap,(s,v)=>{v.settings={...settings,since:today()}})
   }
@@ -209,7 +211,18 @@ const hrValidationData=(()=>{
       const round={...next(v),started:now(),scheduled,sites,auto:config.auto,results:{}}
       for (const g of targets) round.results[g]=scan(s,g,sites)
       const issues=summary(Object.values(round.results).flat()).total
-      if (round.auto) process(s,round,true)
+      // 수동 실행과 구버전 예약은 기존 설정을 따른다. 예약 이관을 별도로 켜도 다른 오류는 고치지 않는다.
+      const mode=scheduled && config.contractMode || 'follow'
+      const contractKey=key('hr','legacyContract')
+      if (round.auto) {
+        const selected=mode==='check'?new Set(targets.flatMap(g=>round.results[g].map(r=>key(g,r.id)))
+          .filter(k=>k!==contractKey)):null
+        process(s,round,true,selected)
+      } else if (mode==='create') process(s,round,true,new Set([contractKey]))
+      if (scheduled) {
+        const migration=round.results.hr?.find(r=>r.id==='legacyContract')
+        round.contractMigration={mode,excluded:!migration,count:migration?.done.length || 0}
+      }
       const send=types=>types?.includes('완료') || (issues>0 && types?.includes('오류'))
       round.delivery={sender:config.sender??me,receivers:config.receivers || [me],notice:!!send(config.notice),
         message:send(config.message)?config.content || defaults().content:'',issues}
@@ -249,6 +262,6 @@ const hrValidationData=(()=>{
       p[field]=value
     })
   }
-  return {kinds,registrationIssues,names,groups,levels,read,catalog,byId,key,label,next,find,person,personal,masked,rowLevel,summary,
+  return {kinds,registrationIssues,names,groups,levels,contractModes,read,catalog,byId,key,label,next,find,person,personal,masked,rowLevel,summary,
     configure,exclude,due,run,recheck,act,exampleOptions,saveExample}
 })()

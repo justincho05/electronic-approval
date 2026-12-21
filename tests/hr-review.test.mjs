@@ -261,3 +261,18 @@ test('묶음 신청 검증과 인사기록 충돌 시 자동승인·대기 항�
   assert.equal(run('p(first).현주소'),undefined)
   assert.equal(run('requests()[2].items[0].status'),'대기')
 })
+
+test('체험 라이선스 미보유 시 자동승인이 해제되고 새 요청은 승인 대기로 유지된다',()=>{
+  const run=setup()
+  run(`const cfg=rev.defaults()
+    cfg.processor=second;cfg.use=true;cfg.sections.기타정보.auto=true
+    rev.configure(ss,cfg)
+    submit({group:'기타정보',values:{특기:'독서'}})
+    cfg.demoLicense=false;rev.configure(ss,cfg)
+    submit({group:'기타정보',values:{특기:'수영'}})`)
+  assert.equal(run('state().review.settings.use || state().review.settings.sections.기타정보.auto'),false)
+  assert.equal(run('rev.automatic(cfg,"기타정보")'),false)
+  assert.equal(run('requests().at(-2).items[0].status'),'자동승인')
+  assert.equal(run('requests().at(-1).items[0].status'),'대기')
+  assert.equal(run('record(first).info.특기'),'독서')
+})

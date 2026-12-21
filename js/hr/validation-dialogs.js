@@ -37,6 +37,8 @@ const hrValidationDialogs=(()=>{
   }
   function schedule(snap,after) {
     const c=snap.state.validation.settings
+    const excluded=snap.state.validation.excluded.includes(d.key('hr','legacyContract'))
+    const eligible=snap.state.rows.filter(p=>d.byId('legacyContract').test(p)).length
     const types=k=>check(k,'완료','오류검증완료',c[k].includes('완료'))+check(k,'오류','오류발생',c[k].includes('오류'))
     const people=ids.map(i=>[i,dept[i]+' · '+users[i]])
     const form=dialog('자동오류검증설정',`<div class="hva-form">
@@ -44,7 +46,12 @@ const hrValidationDialogs=(()=>{
       ${row('검증주기',`<select name="cycle" aria-label="검증주기">${['매일','매주','매월'].map(x=>`<option ${x===c.cycle?'selected':''}>${x}</option>`).join('')}</select>
         <select name="weekday" aria-label="검증 요일">${opt(Array.from('일월화수목금토',x=>x+'요일'),c.weekday)}</select>
         <select name="day" aria-label="검증 일자">${opt(Array.from({length:31},(_,i)=>(i+1)+'일'),c.day-1)}</select>00:00`)}
-      ${auto(c.auto)}${row('알림발송유형',types('notice'))}
+      ${auto(c.auto)}
+      ${row('구 계약 이관',`<select name="contractMode" aria-label="예약 검증 시 구 계약 이관">
+        ${Object.entries(d.contractModes).map(([id,label])=>`<option value="${id}" ${c.contractMode===id?'selected':''}>${label}</option>`).join('')}
+        </select><small>${excluded?'검증항목에서 제외됨':'현재 이관 가능 '+eligible+'명'}</small>`)}
+      <p>첫 계약 자동 생성은 자동오류수정이 미처리여도 예약일에 실행됩니다. 이력이 없고 입사일과 기존 종료일이 유효한 사원만 대상으로 하며, 검증 제외 설정을 우선합니다.</p>
+      ${row('알림발송유형',types('notice'))}
       ${row('쪽지발송유형',types('message')+`<details class="hva-note"><summary>내용편집</summary>
         <textarea aria-label="쪽지 내용" name="content" maxlength="500" rows="3">${E(c.content)}</textarea></details>`)}
       ${picker('receivers','알림/쪽지수신자',people,c.receivers,'수신자 없음')}
@@ -52,7 +59,7 @@ const hrValidationDialogs=(()=>{
       <p>사용 설정 후 다음 예약일부터 이 화면에서 자정에 검사합니다. 화면이 닫혀 있으면 다시 열 때 최근 예약 1회만 실행합니다.
       지정일이 없는 달은 말일에 처리합니다. 오류검증완료는 매번, 오류발생은 오류가 있을 때만 표시됩니다. 실제 발송은 하지 않습니다.</p>`,f=>{
       const a=f.elements
-      d.configure(snap,{enabled:a.enabled.value==='1',auto:a.auto.value==='1',cycle:a.cycle.value,
+      d.configure(snap,{enabled:a.enabled.value==='1',auto:a.auto.value==='1',contractMode:a.contractMode.value,cycle:a.cycle.value,
         weekday:+a.weekday.value,day:+a.day.value+1,notice:values(f,'notice'),message:values(f,'message'),
         receivers:values(f,'receivers').map(Number),sender:+a.sender.value,content:a.content.value.trim()})
       after()

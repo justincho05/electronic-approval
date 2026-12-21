@@ -206,6 +206,33 @@ test('구 계약종료일은 조회만으로 바꾸지 않고 자동수정으로
   assert.equal(run("first().계약.length===0 && fields.value(first(),'계약종료일')===''"),true)
 })
 
+test('자동수정과 예약 계약 이관은 독립적이며 미처리·검증 제외·구버전 설정을 구분한다',()=>{
+  for (const [auto,mode,excluded,count] of [
+    [false,'create',false,1],[true,'check',false,0],[false,'create',true,0],
+    [false,undefined,false,0],[true,undefined,false,1],[false,'follow',false,0]
+  ]) {
+    const run=setup()
+    run(`Object.assign(first(),{계약종료일:'2024-12-31',거주지국:'미국'})
+      v.configure(snap,{...dbv().settings,enabled:true,auto:${auto},contractMode:${JSON.stringify(mode)}})
+      if (${excluded}) v.exclude(snap,['hr/legacyContract'])
+      dbv().settings.since='2000-01-01'
+      v.run(snap)`)
+    assert.equal(run('first().계약.length'),count)
+    assert.equal(run('latest().contractMigration.count'),count)
+    assert.equal(run('latest().contractMigration.excluded'),excluded)
+    assert.equal(run('first().거주지국'),auto?'':'미국')
+    assert.equal(run('v.run(snap)'),undefined)
+    assert.equal(run("state().logs.filter(l=>l.changes[0].field==='계약').length"),count)
+  }
+})
+
+test('수동 검증은 예약 이관 옵션을 무시하고 모호한 설정은 저장하지 않는다',()=>{
+  const run=setup()
+  run("first().계약종료일='2024-12-31';start({auto:false,contractMode:'create'})")
+  assert.equal(run('first().계약.length'),0)
+  assert.throws(()=>run("v.configure(snap,{...dbv().settings,contractMode:'invalid'})"),/이관/)
+})
+
 test('기존 다중 계약과 잘못된 날짜는 자동 이관하지 않고 기간 오류만 표시한다',()=>{
   const run=setup()
   run(`first().입사일=first().그룹입사일='2020-01-01'

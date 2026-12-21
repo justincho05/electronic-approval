@@ -35,6 +35,7 @@ const hrInfo = (() => {
           ${btn('인사정보변경승인','hrInfo.review()','child'+(kind==='review'?' on':''))}
           ${btn('휴직신청승인','hrInfo.leaveApproval()','child'+(kind==='leave'?' on':''))}
           ${btn('인사정보조회','hrInfo.open()','child'+(personal||registration||record||kind?'':' on'))}
+          ${hrRegistrationData.isAdmin()?btn('인사조회항목 설정','hrInfo.items()','child'):''}
         </details>
       </details>`
     app.innerHTML = `<div class="heading"><h1>${title}</h1><div class="grow"></div>
@@ -50,8 +51,9 @@ const hrInfo = (() => {
     else if (registration) hrRegistration.mount(root,code,audit)
     else if (personal) personalView(root)
     else hrDirectory.mount(root)
-    if (record || registration) hrTutorial.mount(root,record)
+    if (record || registration) hrTutorial.mount(root,record,!code && !audit)
     window.scrollTo(0,0)
+    return root
   }
 
   function personalView(root,applying=false) {
@@ -78,5 +80,10 @@ const hrInfo = (() => {
     root.querySelector('button').onclick=verify
     verify()
   }
-  return {open,register,card,upload,bulk,review,leaveApproval,validation,request}
+  function items() {
+    if (!hrRegistrationData.isAdmin()) return
+    const root=open()
+    if (root) hrDirectorySettings.open('items',()=>hrDirectory.mount(root))
+  }
+  return {open,register,card,upload,bulk,review,leaveApproval,validation,request,items}
 })()

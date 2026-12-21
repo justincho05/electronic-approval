@@ -223,3 +223,22 @@ test('재직정보 업로드가 기존 단일 종료일을 덮어쓰지 않는�
   assert.match(run('checkAll()[0].error'),/기존 계약종료일/)
   assert.equal(run('employee().계약.length'),0)
 })
+
+test('세 업로드의 23개 양식은 열 순서만 바뀌면 허용하고 누락·중복·추가 열은 차단한다',()=>{
+  const run=setup()
+  const templates=run('u.templates([...u.basics,...u.employment,...u.records])')
+  assert.equal(templates.length,23)
+  for (const {headers} of templates) {
+    const compare=actual=>run('hrWorkbook.compareHeaders('+JSON.stringify(headers)+','+JSON.stringify(actual)+')')
+    assert.equal(compare(headers).ok,true)
+    const reversed=compare([...headers].reverse())
+    assert.equal(reversed.ok && reversed.reordered,true)
+    assert.match(compare(headers.slice(1)).description,/누락 사원코드/)
+    assert.equal(compare([...headers,headers[0]]).ok,false)
+    assert.equal(compare(['',...headers.slice(1)]).ok,false)
+    const unknown=compare([...headers,'미확인정보'])
+    assert.equal(unknown.ok,false)
+    assert.doesNotMatch(unknown.description,/미확인정보/)
+  }
+  assert.equal(run('reg.read().raw'),null)
+})
