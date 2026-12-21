@@ -95,6 +95,10 @@ dialog:has(>.hr-reg-dialog){width:min(645px,95vw);max-height:90dvh;padding:18px}
 .hr-check-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));padding:10px;gap:6px;border:1px solid #dbe4ef;border-radius:6px}
 .hr-reg-dialog .hr-check-options input{flex:none;min-height:0}
 .hr-check-options+button{justify-self:end}
+.hr-check-options:disabled,.hr-tour-list label:has(:disabled){color:#748398;background:#f4f6f9}
+.hr-check-options legend{font-weight:600;padding:0 4px}
+.hr-check-options label:has([data-all]){grid-column:1/-1;border-bottom:1px solid #e0e8f0;padding-bottom:6px}
+.hr-tour-omit{cursor:pointer;font-weight:600;color:#155eae}
 .hr-tour header,.hr-tour footer,.hr-tour label,.hr-tour-list>div{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .hr-tour header strong,.hr-tour footer [data-skip]{margin-right:auto}
 .hr-tour button{cursor:pointer;background:#fff;border:1px solid #ccd8e4;border-radius:5px;color:#234c77;padding:6px 10px}
@@ -121,14 +125,23 @@ dialog.hr-tour-menu{width:min(510px,94vw);margin:auto;max-height:94dvh}
 .hr-tour footer{justify-content:flex-end}
 
 /* 등록 · 기록카드 인사 일정 */
+.hrs-launch{position:relative}
+.hrs-launch [role=tooltip]{display:none;position:absolute;top:calc(100% + 5px);right:0;z-index:4;white-space:pre-line;
+  min-width:154px;padding:10px 14px;border-radius:7px;background:#183953;color:#fff;font-size:12px;line-height:1.7;pointer-events:none}
+.hrs-launch:has(button:is(:hover,:focus-visible)) [role=tooltip]{display:block}
 .hr-work .hr-schedule-chip{display:block;margin:0 0 10px;color:#15578e;background:#eef6ff;border-color:#c3dff7}
 .hr-work .hr-schedule-chip[hidden]{display:none}
 dialog:has(.hrs){width:min(410px,96vw);margin:0 0 0 auto;height:100dvh;max-height:100dvh;border-radius:0;box-shadow:-6px 0 26px #102a4533}
 .hrs{display:grid;gap:12px;min-width:0}
+.hrs-summary{display:flex;align-items:center;justify-content:space-between;gap:6px;color:#164f84}
+.hrs-summary button{font-size:12px}
+.hrs [data-status]:empty,.hrs [hidden],.hrs-settings [hidden]{display:none}
+.hrs [data-status]{font-size:12px;color:#526880}
 .hrs button{padding:5px 10px;border:1px solid #dbe5ee;border-radius:6px;font-weight:500}
 .hrs .hrs-head,.hrs .hrs-tools,.hrs [data-agenda] button{display:flex;align-items:center;gap:6px}
 .hrs-head input{flex:1;margin:0;text-align:center;font-weight:600;padding:6px}
 .hrs-head button{font-size:20px;padding:0 12px}
+.hrs-tools{flex-wrap:wrap}
 .hrs-tools button{font-size:12px;padding:5px 7px}
 .hrs-tools [data-config]{margin-left:auto}
 .hrs [data-calendar]{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
@@ -146,6 +159,11 @@ dialog:has(.hrs){width:min(410px,96vw);margin:0 0 0 auto;height:100dvh;max-heigh
 .hrs-ages{display:grid;grid-template-columns:repeat(auto-fit,minmax(162px,1fr));gap:12px}
 .hrs-ages label{justify-content:flex-end}
 .hrs-ages label input{max-width:82px}
+.hrs-settings{display:grid;gap:12px;min-width:0}
+.hrs-settings h3{padding-top:12px;border-top:1px solid #dbe4ef}
+.hrs-settings [name=lead],.hrs-settings [name=age]{max-width:72px}
+.hrs-pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:10px}
+.hrs-settings .hrs-ages{padding:12px;background:#f6f9fc;border-radius:6px}
 .hr-reg-dialog label.hrs-auto input{flex:none;width:16px;accent-color:#1264ae}
 .hrs-auto+p{padding:10px;background:#edf5ff;border-radius:4px}
 @media(max-width:520px){.hrs-tools{flex-wrap:wrap}.hrs-tools button{padding-inline:5px}}

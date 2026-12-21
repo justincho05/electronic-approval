@@ -238,16 +238,21 @@ const hrScheduleData=(()=>{
     const value=year+date.slice(4)
     return reg.validDate(value)?value:date.endsWith('-02-29')?year+'-02-28':undefined
   }
-  function settings(state) {
-    const cfg=state.schedule || {}
-    return {enabled:cfg.enabled===true,ages:Object.fromEntries(relations().map(k=>[k,cfg.ages?.[k]??'']))}
-  }
-  function cutoff(row,ages) {
-    const age=ages[row.관계]
+  const bases=['생일 당일','생일이 속한 달 말일','다음 달 1일']
+  const settings=state=>({
+    enabled:false,ages:{},mode:'관계별',age:'',basis:bases[0],sites:[],time:'00:00',notify:true,lead:7,
+    ...state.schedule
+  })
+  function cutoff(row,cfg) {
+    const age=cfg.mode==='전체'?cfg.age:cfg.ages[row.관계]
     if (row.수당여부!=='여' || !relations().includes(row.관계) ||
         !Number.isInteger(age) || age<1 || age>120 || !reg.validDate(row.생년월일)) return
-    return anniversary(row.생년월일,+row.생년월일.slice(0,4)+age)
+    const birthday=anniversary(row.생년월일,+row.생년월일.slice(0,4)+age)
+    if (!birthday || !cfg.basis || cfg.basis===bases[0]) return birthday
+    const [y,m]=birthday.split('-').map(Number)
+    return iso(new Date(Date.UTC(y,m,cfg.basis===bases[1]?0:1)))
   }
+  const inScope=(p,cfg)=>!cfg.sites?.length || cfg.sites.includes(p.사업장)
   // 일정별 사원코드를 중복 없이 모은다. 같은 날의 서로 다른 일정은 각각 고를 수 있다.
   function events(state,month,people=state.rows) {
     requireAdmin()
@@ -278,23 +283,54 @@ const hrScheduleData=(()=>{
         add(r.시작일,'휴직 시작')
         add(r.종료일,'휴직 종료')
       }
-      if (p.재직구분!=='퇴직' && hrCardData.enabled(state,'가족')) {
+      if (p.재직구분!=='퇴직' && inScope(p,cfg) && hrCardData.enabled(state,'가족')) {
         const rows=state.cards?.byCode?.[code]?.rows.가족 || []
-        for (const r of rows) add(cutoff(r,cfg.ages),'가족수당 기준일')
+        for (const r of rows) {
+          const due=cutoff(r,cfg)
+          if (reg.validDate(p.입사일) && due>=p.입사일 && (!p.퇴사일 || due<p.퇴사일)) add(due,'가족수당 기준일')
+        }
       }
     }
     return [...grouped.values()].sort((a,b)=>a.date.localeCompare(b.date) || a.title.localeCompare(b.title,'ko'))
   }
-  function policy(enabled,values) {
+  const count=items=>new Set(items.flatMap(e=>[...e.codes])).size
+  // 사전 알림 기간은 오늘을 제외하고 월·연도 경계를 넘어간다.
+  function upcoming(state,people,date=today()) {
+    requireAdmin()
+    const {lead}=settings(state)
+    if (!Number.isInteger(lead) || lead<1 || lead>31) return []
+    const end=shift(date,lead), result=[]
+    for (let first=date.slice(0,7)+'-01';first<=end;first=shift(first,31).slice(0,7)+'-01') {
+      for (const e of events(state,first.slice(0,7),people))
+        if (date<e.date && e.date<=end) result.push(e)
+    }
+    return result
+  }
+  function remaining(items,title,date=today()) {
+    return items.filter(e=>e.date>date && (!title || e.title===title))
+  }
+  function policy(enabled,values,options={}) {
+    const cfg=settings({schedule:options})
+    if (!['전체','관계별'].includes(cfg.mode) || !bases.includes(cfg.basis)) throw Error('나이 구분과 해제 기준일을 확인하세요.')
+    if (!Array.isArray(cfg.sites) || cfg.sites.some(k=>typeof k!=='string' || !k.trim())) throw Error('적용 사업장을 확인하세요.')
+    if (typeof cfg.time!=='string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(cfg.time)) throw Error('실행 시각을 확인하세요.')
+    if (!/^([0-9]|[12]\d|3[01])$/.test(cfg.lead)) throw Error('사전 알림은 0~31일로 입력하세요.')
+    function parseAge(input,label) {
+      const value=String(input??'').trim()
+      if (!value) return ''
+      if (!/^[1-9]\d{0,2}$/.test(value) || +value>120) throw Error(label+' 기준은 만 1~120세로 입력하세요.')
+      return Number(value)
+    }
     const ages={}
     for (const relation of relations()) {
-      const value=String(values[relation]??'').trim()
-      if (!value) continue
-      if (!/^[1-9]\d{0,2}$/.test(value) || +value>120) throw Error(relation+' 기준은 만 1~120세로 입력하세요.')
-      ages[relation]=Number(value)
+      const value=parseAge(values?.[relation],relation)
+      if (value) ages[relation]=value
     }
-    if (enabled && !Object.keys(ages).length) throw Error('자동 해제할 관계와 기준 나이를 하나 이상 지정하세요.')
-    return {enabled:enabled===true,ages}
+    const age=parseAge(cfg.age,'전체')
+    if (enabled && (cfg.mode==='전체'?!age:!Object.keys(ages).length))
+      throw Error(cfg.mode==='전체'?'전체 기준 나이를 지정하세요.':'자동 해제할 관계와 기준 나이를 하나 이상 지정하세요.')
+    return {enabled:enabled===true,ages,age,mode:cfg.mode,basis:cfg.basis,sites:[...new Set(cfg.sites)],
+      time:cfg.time,notify:cfg.notify===true,lead:Number(cfg.lead)}
   }
   function eligible(state,cfg,date=today()) {
     requireAdmin()
@@ -304,10 +340,10 @@ const hrScheduleData=(()=>{
       (hrReviewData.pending(i) || i.status==='반려' && !i.replacedBy))).map(r=>r.code))
     for (const p of state.rows) {
       const code=p.사원코드
-      if (p.재직구분==='퇴직' || !reg.validDate(p.입사일) || p.입사일>date || p.퇴사일 && p.퇴사일<=date) continue
+      if (!inScope(p,cfg) || p.재직구분==='퇴직' || !reg.validDate(p.입사일) || p.입사일>date || p.퇴사일 && p.퇴사일<=date) continue
       const rows=state.cards?.byCode?.[code]?.rows.가족 || []
       rows.forEach((r,index)=>{
-        const due=cutoff(r,cfg.ages)
+        const due=cutoff(r,cfg)
         if (!due || due>date) return
         if (waiting.has(code)) held.add(code)
         else targets.push({code,index,due})
@@ -315,17 +351,20 @@ const hrScheduleData=(()=>{
     }
     return {targets,held}
   }
-  function apply(snapshot,options) {
+  const ready=(cfg,time=now().slice(11,16))=>cfg.enabled && time>=cfg.time
+  function apply(snapshot,options,clock=now()) {
     requireAdmin()
     const {state}=snapshot
-    const cfg=options?policy(options.enabled,options.ages):settings(state)
-    if (!options && !cfg.enabled) return 0
-    const {targets}=cfg.enabled?eligible(state,cfg):{targets:[]}
+    const raw=options || settings(state)
+    if (!options && !raw.enabled) return 0
+    const cfg=policy(raw.enabled,raw.ages,raw)
+    if (cfg.sites.some(k=>!reg.options(state,'사업장').includes(k))) throw Error('적용 사업장을 확인하세요.')
+    const {targets}=ready(cfg,clock.slice(11,16))?eligible(state,cfg,clock.slice(0,10)):{targets:[]}
     if (!options && !targets.length) return 0
     const next={...state}
     if (options) next.schedule=cfg
     if (targets.length) {
-      const byCode={...state.cards.byCode}, logs=[],at=now()
+      const byCode={...state.cards.byCode}, logs=[],at=clock
       for (const {code,index} of targets) {
         if (byCode[code]===state.cards.byCode[code]) byCode[code]=structuredClone(byCode[code])
         const r=byCode[code].rows.가족[index]
@@ -339,5 +378,5 @@ const hrScheduleData=(()=>{
     reg.write(snapshot,next)
     return targets.length
   }
-  return {events,shift,settings,relations,policy,eligible,apply}
+  return {events,shift,count,upcoming,remaining,settings,relations,bases,policy,eligible,ready,apply}
 })()
