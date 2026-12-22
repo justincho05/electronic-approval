@@ -33,10 +33,12 @@ const hrRegistration = (() => {
     // 조회 조건과 왼쪽 검색창만 한 폼에 연결한다. 편집 중 Enter는 조회를 실행하지 않는다.
     find('form').id='hr-reg-search'
     const result=find('.hr-result'), menu=find('.hr-reg-bar details')
-    let original, draft, tab=0
+    let original, draft, clockEdited, tab=0
     function select(row,create=false) {
       original=create?null:row
       draft=row && structuredClone(row)
+      clockEdited=false
+      if (create) draft.출퇴근적용여부=hrBasicPeople.newClockValue(snapshot.state.attendanceBasics||{},draft.직종)
       dirty=create
       draw()
     }
@@ -74,13 +76,16 @@ const hrRegistration = (() => {
     function assign(k,v) {
       if (tab===hrPayrollData.tab) hrPayrollData.assign(draft,k,v)
       else fields.assign(draft,k,v)
+      if (k==='출퇴근적용여부') clockEdited=true
+      if (!original && !clockEdited && k==='직종' && draft.근태적용여부==='적용')
+        draft.출퇴근적용여부=hrBasicPeople.newClockValue(snapshot.state.attendanceBasics||{},v)
     }
     function change(k,v) {
       assign(k,v)
       refreshFields()
     }
     function save() {
-      const err=data.errors(draft)[0]
+      const err=data.errors(draft,snapshot.state)[0]
       if (err) {
         tab=err.tab
         draw()

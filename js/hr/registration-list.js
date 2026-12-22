@@ -122,7 +122,7 @@ const hrRegistrationList = (() => {
     for (const btn of form.querySelectorAll('[data-filter]')) btn.onclick=()=>{
       const k=btn.dataset.filter
       const choices=k==='내외국인여부'?['내국인','외국인']:data.options(snapshot.state,k)
-      const options=choices.map((v,i)=>[data.codeNumber(k,i),v])
+      const options=choices.map((v,i)=>[data.codeNumber(k,i,snapshot.state,v),v])
       hrDirectory.choose({title:k+'코드도움',options,value:1},filters[k] || [],values=>{
         filters[k]=values
         showFilter(btn,values)

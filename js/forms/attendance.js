@@ -16,7 +16,7 @@ function hrX(k){
 if(k===WORKDAY)return workday.form()
 let [label,opts,period]=HR[k],travel=trip(k),over=k===19,day=k===1?'외근일수':k===18?'출장일수':'신청일수'
 let x=(key,req=false)=>rowX(key,inputX(key,'text','',req)),transport=rowX('교통수단',inputX('교통수단','text','',true,['','대중교통','자가용','회사차량','택시','철도','항공','기타'])),people=rowX(over?'야근자':'대상자',inputX(over?'야근자':'대상자','text',users[me],true,users),!over)
-return `<div class="xgrid">${over?rowX('신청구분',radiosX('신청구분',['수당근무 신청','보상근무 신청']),true):''}${rowX(label,radiosX(label,opts.split('|')),true)}
+return `<div class="xgrid">${over?rowX('신청구분',radiosX('신청구분',['수당근무 신청','보상근무 신청']),true):''}${rowX(label,hrBasicItems.radios(k,label,opts.split('|')),true)}
 ${over?rowX('작성기준',radiosX('작성기준',['태깅시간','시작/종료시간','신청시간'],'시작/종료시간'))+people:''}
 ${rowX(period,inputX('시작일','date',today(),true)+' ~ '+inputX('종료일','date',today(),true))}${over?'':rowX(day,'<output id="daysX"></output>')}
 ${k===22?'':rowX(k===24?'출퇴근시간':'시작/종료시간',inputX('시작','time','09:00',true)+' ~ '+inputX('종료','time','18:00',true))}

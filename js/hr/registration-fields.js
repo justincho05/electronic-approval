@@ -45,18 +45,18 @@ const hrRegistrationFields = (() => {
       ]]]
     ]
   }
-  function value(p,k) {
+  function value(p,k,state) {
     if (k==='계약종료일') return data.latest(p.계약,'종료일') || data.legacyContract(p)?.종료일 || ''
     if (k==='근태사용') return p.근태적용여부==='적용'?'여':'부'
     if (k==='근무분류') return p.근태적용여부==='미적용'?'미적용':
-      p.기타근무시간==='기타근무'?data.timeCodes[p.근무시간코드] || '':p.근무조?.startsWith('교대')?'교대근무':'표준근무'
+      p.기타근무시간==='기타근무'?hrBasicTime.codes(state)[p.근무시간코드] || '':p.근무조?.startsWith('교대')?'교대근무':'표준근무'
     return p[k] || ''
   }
   function selectOptions(values,current,optional=true) {
     return (optional?'<option value="">선택</option>':'')+values.map(v=>`<option ${current===v?'selected':''}>${E(v)}</option>`).join('')
   }
   function control(p,state,[k,kind='text',disabled=false]) {
-    const v=value(p,k), off=disabled?'disabled':''
+    const v=value(p,k,state), off=disabled?'disabled':''
     const attrs=`autocomplete="off" name="${k}" aria-label="${k}" ${off}`
     if (kind==='card') return `<output title="인사기록카드에서 관리">${E(hrBulkData.value(state,p,k)) || '—'}</output>`
     if (kind.radio) return kind.radio.map(option=>`<label><input type="radio" name="${k}" value="${option}" ${off} ${v===option?'checked':''}>${option}</label>`).join('')
@@ -72,12 +72,13 @@ const hrRegistrationFields = (() => {
       return `주 ${input('주시간',168)} 시간 ${input('주분',59)} 분 <button type="button" data-action="연차정산" ${off}>연차정산</button>`
     }
     if (kind==='timecode') {
-      return `<select ${attrs}><option value="">선택</option>${Object.entries(data.timeCodes).map(([code,name])=>
-        `<option value="${code}" ${v===code?'selected':''}>${code} · ${name}</option>`).join('')}</select>
+      return `<select ${attrs}><option value="">선택</option>${Object.entries(hrBasicTime.codes(state)).map(([code,name])=>
+        `<option value="${E(code)}" ${v===code?'selected':''}>${E(code)} · ${E(name)}</option>`).join('')}</select>
         <button type="button" data-code="${k}" aria-label="근무시간 코드도움" ${off}>${ic('grid',14)}</button>`
     }
     if (Array.isArray(kind) || kind===code) {
       const choices=kind===code?data.options(state,k):kind
+      if (kind===code && v && state.attendanceBasics?.codes?.[k] && !choices.includes(v)) choices.push(v)
       return `<select ${attrs}>${selectOptions(choices,v)}</select>`+
         (kind===code?`<button type="button" data-code="${k}" aria-label="${k} 코드도움" ${off}>${ic('grid',14)}</button>`:'')
     }
@@ -92,13 +93,13 @@ const hrRegistrationFields = (() => {
         const k=spec[0]
         return `<div class="hr-reg-cell ${required.includes(k)?'hr-needed':''}" role="group" aria-label="${k}">
           <strong>${k}</strong><div>${control(p,state,spec)}</div></div>`
-      }).join('')}</div></details>`).join('')+(tab===2?attendanceNote(p):'')
+      }).join('')}</div></details>`).join('')+(tab===2?attendanceNote(p,state):'')
   }
-  function attendanceNote(p) {
+  function attendanceNote(p,state) {
     const msg=p.근태적용여부==='미적용' ? '근태 관리 대상에서 제외되는 설정입니다.' :
       p.출퇴근적용여부==='미적용'?'근태 관리만 적용하고 출퇴근 기록을 사용하지 않습니다.':'근태와 출퇴근을 모두 적용하는 설정입니다.'
-    const schedule=p.근태적용여부==='적용' && p.기타근무시간==='기타근무' && data.timeCodes[p.근무시간코드]
-      ? ' · 오늘의 정상근무 '+workday.hours(p.근무시간코드,today()).join(' ~ ') : ''
+    const schedule=p.근태적용여부==='적용' && p.기타근무시간==='기타근무' && hrBasicTime.codes(state)[p.근무시간코드]
+      ? ' · 오늘의 정상근무 '+E(hrBasicTime.hours(state,p.근무시간코드,today())) : ''
     return `<p class="hr-reg-note">${msg}${schedule}<br>체험판에서는 실제 태깅이나 연차 잔액이 변하지 않습니다.</p>`
   }
 

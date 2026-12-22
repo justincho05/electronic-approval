@@ -22,8 +22,8 @@ const hrRegistrationDialogs = (() => {
   function lookup(state,k,p,apply) {
     const time=k==='근무시간코드'
     const steps=k==='호봉'?hrPayrollData.steps(state,p):null
-    const rows=time?Object.entries(data.timeCodes):
-      data.options(state,k).map((v,i)=>[data.codeNumber(k,i),v])
+    const rows=time?Object.entries(hrBasicTime.codes(state)):
+      data.options(state,k).map((v,i)=>[data.codeNumber(k,i,state,v),v])
     const form=dialog(k+' 코드도움',`${steps?'<p>'+E(p.직급)+' · 체험용 호봉합계 금액</p>':''}
       <label>검색어 <input type="search" autofocus></label>
       <div class="hr-reg-choices"></div>`)
@@ -32,7 +32,7 @@ const hrRegistrationDialogs = (() => {
       const term=input.value.trim().toLowerCase()
       list.innerHTML=rows.map(([code,name],i)=>{
         if (!(code+' '+name).toLowerCase().includes(term)) return ''
-        const hint=time?' · 오늘 '+workday.hours(code,today()).join(' ~ '):steps?.[i]?' · '+money(steps[i].amount)+'원':''
+        const hint=time?' · 오늘 '+hrBasicTime.hours(state,code,today()):steps?.[i]?' · '+money(steps[i].amount)+'원':''
         return `<button type="button" data-i="${i}" aria-pressed="${p[k]===(time?code:name)}">
           <b>${E(code)}</b> ${E(name)}${E(hint)}</button>`
       }).join('') || hrViews.empty()
@@ -178,7 +178,7 @@ const hrRegistrationDialogs = (() => {
       <label>분류 <select name="group">${options(keys,'부서')}</select></label>
       <p data-values></p><label>코드명 <input name="entry" maxlength="24" required></label>`,form=>{
         const k=form.elements.group.value, name=form.elements.entry.value.trim()
-        if (!k || !name || data.options(state,k).includes(name)) throw Error('분류와 중복되지 않는 코드명을 입력하세요.')
+        if (!k || !name || data.options(state,k).includes(name) || state.attendanceBasics?.codes?.[k]?.some(c=>c.name===name)) throw Error('분류와 중복되지 않는 코드명을 입력하세요.')
         const extra={...state.extra,[k]:[...(state.extra[k] || []),name]}
         data.write(snapshot,{...state,extra})
         refresh()
