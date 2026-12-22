@@ -14,7 +14,10 @@ $('aside').innerHTML=`<div class="rail">${[['grid','결재 홈',0],['folder','�
 <div class="top"><button class="brand" onclick="go()"><svg viewBox="0 0 40 40" width="39" height="39"><path fill="#087dcc" d="M19 1 37 10 31 14 19 8 7 15V27L19 34 31 27 37 30 19 40 1 30V10Z"/><path fill="#168cda" d="M20 10 33 28 25 25 20 18 14 26 8 28Z"/></svg>Annecy</button>${btn('◩　전자결재　　　 ⌂','go()','module')}<div class="grow"></div><span class="avatar">${ic('user',22)}</span><div class="profile"><b>${users[me]}</b><br>주식회사 아네시 ${dept[me]} ﹀<select id="role" aria-label="사용자 전환" onchange="changeActor(this.value)">${opt(users.map((p,i)=>p+' · '+dept[i]),me)}</select></div>${ib('search','문서 검색',`go(16);$('#search').focus()`)}<div class="bell">${ib('bell','미결문서','go(3)')}<b>${count(3)}</b></div>${ib('tree','사용자 전환',`pickRole()`)}${btn('ⓘ','help()','ib')}</div>
 <div class="blue">${ib('menu','메뉴 접기 / 펼치기',`document.body.classList.toggle('fold')`)}<strong>전자결재</strong><div class="grow"></div>${btn('▣　체험판 도움말','help()','guide')}</div>
 <nav><div class="compose">${btn('결재작성','go(12)','primary')}</div><div class="tree">${nav(0,'grid')}
-${btn(ic('user')+'인사정보','hrInfo.open()','root')}
+<details open><summary>${ic('user')}인사관리</summary>
+  ${btn('인사정보','hrInfo.open()','child')}
+  ${btn('근태관리','hrInfo.attendance()','child')}
+</details>
 ${group('상신/보관함',[1,2,15,9,10],'folder')}${group('결재수신함',[3,4,5,6,7,8,13],'check')}${nav(14,'folder')}${nav(12,'file')}${btn(ic('date')+'근태일정','attendanceCalendar.open()','root')}${nav(16,'bag')}${nav(11,'star')}</div>${btn(ic('user',18)+'　사용자 전환',`pickRole()`,'foot')}</nav>`}
 const heading=(title,right='')=>`<div class="heading"><h1>${title}</h1>${btn(ic('file',13)+' 매뉴얼','help()','tip')}<div class="grow"></div>${right}</div>`
 const fmt=x=>x?.slice(5,10)+' ('+'일월화수목금토'[new Date(x.slice(0,10)+'T12:00').getDay()]+') '+x.slice(11,16)

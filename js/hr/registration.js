@@ -14,7 +14,7 @@ const hrRegistration = (() => {
     }
     return true
   }
-  function mount(root,code,audit) {
+  function mount(root,code,audit,initialTab=1) {
     if (!access(root,'인사정보등록',hrInfo.register)) return
     let snapshot
     try {snapshot=data.read()}
@@ -175,10 +175,10 @@ const hrRegistration = (() => {
     if (code) {
       const target=snapshot.state.rows.find(p=>p.사원코드===code)
       if (target) {
-        tab=1
+        tab=initialTab
         select(target)
         list.saved(target)
-        find('[data-period="휴직"]')?.focus({preventScroll:true})
+        if (tab===1) find('[data-period="휴직"]')?.focus({preventScroll:true})
       }
     }
     hrValidationReview.attach(root,snapshot,audit,(row,rule)=>{
