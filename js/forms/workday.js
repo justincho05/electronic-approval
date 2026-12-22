@@ -130,7 +130,7 @@ const workday = (() => {
       ${rowX('대체휴가',grant)}
       ${rowX('시작/종료시간',shift)}
       ${rowX('시작/종료시간',replacement)}
-      ${rowX('사유',inputX('사유','text','',true),true)}
+      ${hrApplicationForms.custom(WORKDAY,hrApplicationRecords.config())}
       </div><div class="row workActions">${btn('추가신청','addPlan()')}${btn('신청완료','submitDoc(false)','primary')}</div>
       <div id="plans"></div>`
   }
@@ -178,7 +178,7 @@ const workday = (() => {
     } else if (v.대체방식===credit) {
       if (!Number.isFinite(+v.대체휴가) || +v.대체휴가<=0) return '대체휴가 일수를 0보다 크게 입력하세요.'
     } else return '대체방식을 선택하세요.'
-    if (!v.사유?.trim()) return '사유를 입력하세요.'
+    return hrApplicationForms.error(v,WORKDAY)
   }
   function duplicate(a,b) {
     return a.대상자===b.대상자 && a.휴일근무일===b.휴일근무일

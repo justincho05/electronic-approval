@@ -10,7 +10,7 @@ const hrLeaveSources=(()=>{
 
   function completed() {
     if (!hrRegistrationData.isAdmin()) throw Error('인사팀 가상 사용자만 조회할 수 있습니다.')
-    const rows=[]
+    const rows=[],settings=hrApplicationRecords.config()
     for (const doc of db.docs) {
       const allowed=categories.get(doc.kind)
       if (!allowed || doc.state!=='종결' || !attendance.isOriginal(doc)) continue
@@ -31,7 +31,9 @@ const hrLeaveSources=(()=>{
           plans.set(day.index,row)
         }
         const cancel=links.get(day.key)
-        if (cancel && cancel.cancellation.kind===doc.kind && cancel.owner===doc.owner) {
+        if (hrApplicationRecords.deleted(doc,settings)) {
+          plans.get(day.index).cancellations.push({date:day.date,docId:doc.id,number:num(doc),state:'종결'})
+        } else if (cancel && cancel.cancellation.kind===doc.kind && (cancel.owner===doc.owner||attendance.managed(cancel))) {
           plans.get(day.index).cancellations.push({
             date:day.date,docId:cancel.id,number:num(cancel),state:cancel.state
           })

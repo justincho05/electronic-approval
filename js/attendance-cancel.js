@@ -2,15 +2,16 @@
 const attendanceCancel = (() => {
   const head = names => names.map(n=>`<th>${n}</th>`).join('')
   const cells = values => values.map(v=>`<td>${E(v)}</td>`).join('')
-  const available = d => {
-    if (!attendance.canRequest(d)) return []
+  const available = (d,manager=false) => {
+    if (!(manager?attendance.canManage(d):attendance.canRequest(d))) return []
     const booked = attendance.links(d)
-    return attendance.entries(d).filter(e=>!booked.has(e.key))
+    return attendance.entries(d).filter(e=>!booked.has(e.key) && (!manager||attendance.eligible(e)))
   }
 
-  function select(id,back,index=0,existing=null) {
-    const source = get(id), rows = available(source)
+  function select(id,back,index=0,existing=null,manager=attendance.managed(existing)) {
+    const source = get(id), rows = available(source,manager)
     if (!rows.length) return alert('취소할 수 있는 근태일자가 없습니다.')
+    const state=hrRegistrationData.read().state
     const groups = new Map()
     for (const row of rows) {
       if (!groups.has(row.index)) groups.set(row.index,[])
@@ -20,7 +21,7 @@ const attendanceCancel = (() => {
     const chosen = new Set(rows.filter(r=>existing?.cancellation.keys.includes(r.key)).map(r=>r.key))
     let mode = chosen.size ? 'day' : null
     popup(`<div class="attPanel attSelect">
-      <h2>근태신청취소</h2>
+      <h2>근태신청취소${manager?' · 관리자 신청 (오늘 이후)':''}</h2>
       <table class="attSource"><tr><th>신청일</th><td>${E(source.created.slice(0,10))}</td>
         <th>신청자</th><td>${E(users[source.owner])}</td></tr>
         <tr><th>문서번호</th><td colspan="3">${num(source)}</td></tr>
@@ -46,7 +47,7 @@ const attendanceCancel = (() => {
           const [name,position] = row.person.split(' ')
           return `<tr>${editable?`<td>${checkbox('day',row.key,row.date+' 선택',[row])}</td>`:''}
             ${cells([dept[users.indexOf(row.person)],name,position,row.date,row.start||'—',row.end||'—'])}
-            <td><span class="attApplied" title="체험판 표시용">적용</span></td></tr>`
+            <td><span class="attApplied" title="근태항목과 사원 설정">${E(hrApplicationRecords.tagging(source,row,state))}</span></td></tr>`
         }).join('')}</tbody></table>`
     }
     function draw() {
@@ -83,7 +84,8 @@ const attendanceCancel = (() => {
     $('#attBack').onclick=back
     $('#attProceed').onclick=()=>{
       if (!chosen.size) return
-      const request=attendance.request(source,chosen,existing)
+      if (manager && !attendance.canManage(source)) return
+      const request=attendance.request(source,chosen,existing,manager)
       edit(request.kind,request.id,false,request)
     }
     draw()

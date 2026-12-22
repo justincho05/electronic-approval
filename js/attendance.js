@@ -39,14 +39,18 @@ const attendance = (() => {
     }
     return result
   }
-  const canRequest = d => isOriginal(d) && d.owner===me && d.state==='종결' && !!d.line.length
+  const canRequest = d => isOriginal(d) && d.owner===me && d.state==='종결' && !!d.line.length && !hrApplicationRecords.deleted(d)
+  const canManage = d => hrRegistrationData.isAdmin() && isOriginal(d) && d.state==='종결' &&
+    !!d.line.length && !hrApplicationRecords.deleted(d)
+  const eligible = (e,cutoff=today())=>e.date>=cutoff && (!e.alternate || e.alternate>=cutoff)
+  const managed = doc => doc?.cancellation?.manager===true && doc.owner===hrRegistrationData.admin
   const label = (source,linked) => linked ? (linked.state==='종결'?'취소완료':'취소진행') :
     (source.state==='종결'?'결재완료':'결재진행')
 
   function events(scope, kind) {
-    const list = []
+    const list = [],settings=hrApplicationRecords.config()
     for (const source of db.docs) {
-      if (!isOriginal(source) || !['종결','진행'].includes(source.state) || !match(source,0)) continue
+      if (!isOriginal(source) || !['종결','진행'].includes(source.state) || !match(source,0) || hrApplicationRecords.deleted(source,settings)) continue
       if (kind!=null && source.kind!==kind) continue
       const joined = links(source)
       for (const row of entries(source)) {
@@ -64,7 +68,7 @@ const attendance = (() => {
     return list.sort((a,b)=>a.date.localeCompare(b.date) || a.start.localeCompare(b.start))
   }
 
-  function request(source,keys,existing) {
+  function request(source,keys,existing,manager=false) {
     const d = existing ? structuredClone(existing) : blank(originals[source.kind] ?? source.kind)
     if (!existing) {
       d.title = ('[상신취소] '+source.title).slice(0,140)
@@ -74,6 +78,12 @@ const attendance = (() => {
       d.folder = source.folder
     }
     d.cancellation = {source:source.id,round:source.round,kind:source.kind,keys:[...keys]}
+    if (manager) {
+      d.cancellation.manager=true
+      if (!match(source,0)) d.refs=[]
+      d.line=d.line.filter(i=>i!==d.owner)
+      d.agree=d.agree.filter(i=>d.line.includes(i))
+    }
     return d
   }
 
@@ -82,11 +92,13 @@ const attendance = (() => {
     if (!c) return
     const source = get(c.source)
     if (!isOriginal(source) || source.kind!==c.kind || source.state!=='종결' || source.round!==c.round ||
-        source.owner!==doc.owner || (!approving && doc.owner!==me)) return '취소 가능한 본인의 결재완료 원문을 확인하세요.'
+        (source.owner!==doc.owner && !managed(doc)) || (!approving && doc.owner!==me)) return '취소 가능한 본인의 결재완료 원문을 확인하세요.'
+    if (hrApplicationRecords.deleted(source)) return '근태에서 삭제된 문서입니다.'
     const reserved = links(source,doc.id)
     const cutoff = approving ? doc.created.slice(0,10) : today()
     const rows = entries(source).filter(e=>c.keys.includes(e.key))
     if (!rows.length || rows.length!==c.keys.length) return '원문에서 취소할 일정을 선택하세요.'
+    if (managed(doc) && rows.some(e=>!eligible(e,cutoff))) return '관리자는 오늘 이후의 일정만 취소할 수 있습니다.'
     if (rows.some(e=>reserved.has(e.key))) return '이미 취소되었거나 취소 결재 중인 일정이 있습니다.'
     if (!doc.memo.trim()) return '취소 사유를 입력하세요.'
     if (!doc.line.length || doc.line.includes(doc.owner)) return '결재선을 확인하세요.'
@@ -96,5 +108,5 @@ const attendance = (() => {
   function time(row) {
     return row.start && row.end ? row.start+' ~ '+row.end : '종일'
   }
-  return {sources, isOriginal, caption, shift, entries, links, canRequest, label, events, request, check, time}
+  return {sources, isOriginal, caption, shift, entries, links, canRequest, canManage, managed, eligible, label, events, request, check, time}
 })()

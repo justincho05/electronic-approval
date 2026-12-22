@@ -42,7 +42,7 @@ const hrBasics=(()=>{
     data.history=[entry,...(data.history||[])].slice(0,200)
     reg.write(snapshot,state)
   }
-  function mount(body,title) {
+  function mount(body,title,screen=screens.get(title)) {
     admin()
     let snapshot
     try {snapshot=reg.read()} catch {body.textContent='인사정보를 읽을 수 없습니다. 저장된 원본을 확인하세요.';return}
@@ -63,7 +63,7 @@ const hrBasics=(()=>{
         }
       }
     }
-    screens.get(title)(ctx)
+    screen(ctx)
   }
 
   // 행별 사전 검증 뒤 확인 시점에 다시 전체 묶음을 검증하고 단 한 번 저장한다.
