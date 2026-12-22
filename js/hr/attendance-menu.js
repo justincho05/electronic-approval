@@ -29,7 +29,6 @@ const hrAttendance = (() => {
 
   // 기존 신청과 달력의 열람 범위를 그대로 사용한다. 부여, 집계, 마감 등은 실행하지 않는다.
   const related = {
-    기초정보: ['사원별 근태정보', "hrInfo.attendance('근태적용설정')"],
     근태신청관리: ['근태신청서 목록', 'formGroup=3;go(12)'],
     근무시간관리: ['근무시간변경신청서','edit(25)'],
     근태보고서: ['근태조정', "hrInfo.attendance('근태조정')"],
@@ -46,7 +45,8 @@ const hrAttendance = (() => {
     root.innerHTML=`<div class="ha-path"><div>인사관리 <span>›</span> 근태관리 <span>›</span> ${group} <span>›</span> <b>${title}</b></div>
       ${btn(ic('date')+' 근태일정','attendanceCalendar.open()')}</div><div class="ha-body"></div>`
     const body=root.querySelector('.ha-body')
-    if (['근태조정','근태적용설정','사원별근태스케줄현황'].includes(title)) {
+    if (group==='기초정보') return hrBasics.mount(body,title)
+    if (['근태조정','사원별근태스케줄현황'].includes(title)) {
       hrAttendanceSchedule.mount(body)
       return
     }

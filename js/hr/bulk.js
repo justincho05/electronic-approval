@@ -127,7 +127,7 @@ const hrBulk=(()=>{
     }
     function chooseFilter(k) {
       const options=k==='사원'?snapshot.state.rows.map(p=>[p.사원코드,p.사원명+' · '+p.부서]):
-        reg.options(snapshot.state,k).map((v,i)=>[reg.codeNumber(k,i),v])
+        reg.options(snapshot.state,k).map((v,i)=>[reg.codeNumber(k,i,snapshot.state,v),v])
       hrDirectory.choose({title:k+'코드도움',options,value:k==='사원'?0:1},filters[k] || [],values=>{
         filters[k]=values
         draw()

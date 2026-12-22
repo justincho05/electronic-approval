@@ -39,7 +39,7 @@ const hrUpload=(()=>{
     const picker=k=>{
       if (k==='사원') return snap.state.rows.map(p=>[p.사원코드,p.사원명])
       const list=k==='인사기록항목'?available():reg.options(snap.state,k)
-      return list.map((v,i)=>[k==='인사기록항목'?String(i+1).padStart(2,'0'):reg.codeNumber(k,i),v])
+      return list.map((v,i)=>[k==='인사기록항목'?String(i+1).padStart(2,'0'):reg.codeNumber(k,i,snap.state,v),v])
     }
     const infoNote='체험판 전용 양식입니다. 등록된 가상 사원별로 한 행만 입력하세요. 빈칸은 기존 값을 유지하며, 직급·직책·직무·직종·근무지·근무조는 기초코드의 명칭으로 입력하세요.'
     function toolbar() {

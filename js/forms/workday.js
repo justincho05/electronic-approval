@@ -35,11 +35,27 @@ const workday = (() => {
     if (day === 0 && p.sunday) return p.sunday
     return day === 0 || day === 6 ? p.weekend || holiday : p.regular
   }
-  function hours(code, date) {
+  // 등록된 근무시간만 읽으며, 기존 코드의 미편집 요일에는 원래 예시 시간을 유지한다.
+  function available() {
+    try {
+      return hrRegistrationData.read().state.attendanceBasics?.timetables?.filter(t=>t.use==='사용') || profiles
+    } catch {return profiles}
+  }
+  function hours(code, date, profile) {
+    if(date && profile?.days) {
+      const day=profile.days[new Date(date+'T12:00').getDay()]
+      if(!day?.ranges.length)return ['','']
+      if(day.edited){
+        const range=day.ranges.find(r=>['9202','9301'].includes(r.id))
+        return range?[range.start,range.end]:['','']
+      }
+    }
     const p = profiles.find(x => x.code === code)
     return p && date ? periods(p, new Date(date+'T12:00').getDay())[1].split(' ', 2) : ['09:00','18:00']
   }
   function timetable(p) {
+    if (p.days?.some(day=>day.edited)) return hrBasicTime.summary(p)
+    p=profiles.find(t=>t.code===p.code)||p
     const headings = ['조기근무','정상근무','연장근무','야간근무']
     const days = Array.from('월화수목금토일', (name,i) => {
       const cells = periods(p, (i+1)%7).map(period => {
@@ -59,7 +75,8 @@ const workday = (() => {
       ${breaks.map(row=>`<tr><td>${row.join('</td><td>')}</td></tr>`).join('') || '<tr><td colspan="3">데이터가 존재하지 않습니다.</td></tr>'}</table>`
   }
   function chooseHours() {
-    let picked = profiles.find(p => p.code === X('근무시간코드').value) || profiles[0]
+    const options=available()
+    let picked = options.find(p => p.code === X('근무시간코드').value) || options[0]
     popup(`<div class="workCodes"><h2>근무시간코드도움</h2>
       <div class="row"><label>검색어　<input type="search" id="codeSearch" placeholder="근무시간코드 또는 근무시간"></label>
       <button id="codeFind">검색</button></div>
@@ -68,9 +85,9 @@ const workday = (() => {
       <footer>${btn('취소','modal.close()')}<button id="applyCode" class="primary">확인</button></footer></div>`)
     function draw() {
       const query = $('#codeSearch').value.trim()
-      const list = profiles.filter(p => (p.code+' '+p.name).includes(query))
+      const list = options.filter(p => (p.code+' '+p.name).includes(query))
       if (!list.includes(picked)) picked = list[0]
-      $('#workCodes').innerHTML = list.map(p=>`<tr><td><button type="button" aria-pressed="${picked===p}">${p.code}</button></td><td>${p.name}</td></tr>`).join('') || '<tr><td colspan="2">검색 결과가 없습니다.</td></tr>'
+      $('#workCodes').innerHTML = list.map(p=>`<tr><td><button type="button" aria-pressed="${picked===p}">${E(p.code)}</button></td><td>${E(p.name)}</td></tr>`).join('') || '<tr><td colspan="2">검색 결과가 없습니다.</td></tr>'
       $('#applyCode').disabled = !picked
       $('#workHours').innerHTML = picked ? timetable(picked) : ''
       all('#workCodes tr:has(button)').forEach((row,i) => {
@@ -141,17 +158,19 @@ const workday = (() => {
     showX('대체시작',!isLeave)
     showX('대체휴가',isLeave)
     const code = X('근무시간코드').value
-    const profile = profiles.find(x=>x.code===code)
+    const profile = available().find(x=>x.code===code)
     $('#workCode').textContent = profile?.name || '근무시간코드'
     $('#workCode').title = profile ? profile.code+' · '+profile.name : '근무시간코드도움'
-    const [start,end] = hours(code,X('휴일근무일').value)
+    const [start,end] = hours(code,X('휴일근무일').value,profile)
     X('시작').value = start
     X('종료').value = end
   }
   function error(v) {
     if (!users.includes(v.대상자)) return '대상자를 선택하세요.'
     if (!v.휴일근무일) return '휴일근무일을 선택하세요.'
-    if (!profiles.some(p=>p.code===v.근무시간코드)) return '근무시간코드를 선택하세요.'
+    const profile=available().find(p=>p.code===v.근무시간코드)
+    if (!profile) return '근무시간코드를 선택하세요.'
+    if (!hours(profile.code,v.휴일근무일,profile)[0]) return '해당 요일의 근무시간을 먼저 등록하세요.'
     if (v.대체방식===dayOff) {
       if (!v.대체휴무일) return '대체휴무일을 선택하세요.'
       if (v.휴일근무일===v.대체휴무일) return '휴일근무일과 다른 날을 대체휴무일로 선택하세요.'
@@ -182,14 +201,18 @@ const workday = (() => {
     return `<header class="xhead"><b>· 추가 신청 내역</b>${btn('선택 삭제','removePlan()')}</header>${summary(erp.plans,true)}`
   }
   function print(v, i, pairs) {
-    const code = profiles.find(p=>p.code===v.근무시간코드)
+    const code = profiles.find(p=>p.code===v.근무시간코드)||available().find(p=>p.code===v.근무시간코드)
     const values = {신청구분:'근무일대체', 대상자:v.대상자, 대체방식:v.대체방식, 휴일근무일:v.휴일근무일,
-      근무시간코드:code ? code.code+' · '+code.name : '—', 휴일근무시간:v.시작+' ~ '+v.종료,
+      근무시간코드:code ? code.code+' · '+code.name : v.근무시간코드||'—', 휴일근무시간:v.시작+' ~ '+v.종료,
       [v.대체방식===credit?'대체휴가':'대체휴무일']:result(v), 사유:v.사유}
     return `<h3>${i+1}. 근무일대체</h3>${pairs(values)}`
   }
   function schedule(group) {
     attendanceCalendar.open(group?'부서':'기본')
   }
-  return {dayOff,credit,form,setup,reload,expand,chooseHours,update,hours,error,duplicate,summary,plans,print,schedule}
+  function basePeriods(code,day) {
+    const profile=profiles.find(p=>p.code===code)
+    return profile ? {ranges:periods(profile,day).slice(),lunch:!profile.noBreak,dinner:!profile.noBreak&&!profile.lunchOnly} : null
+  }
+  return {basePeriods,dayOff,credit,form,setup,reload,expand,chooseHours,update,hours,error,duplicate,summary,plans,print,schedule}
 })()

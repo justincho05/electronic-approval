@@ -11,20 +11,20 @@ const hrAttendanceSchedule = (() => {
     return rows.filter(p=>(!site || p.사업장===site) &&
       [p.사원코드,p.사원명,p.부서].some(v=>String(v || '').toLowerCase().includes(text)))
   }
-  function hours(p,date) {
+  function hours(p,date,state) {
     if (p.근태적용여부!=='적용' || !hrRegistrationData.validDate(date)) return '—'
     if (p.기타근무시간==='기타근무') {
-      if (!Object.hasOwn(hrRegistrationData.timeCodes,p.근무시간코드)) return '—'
-      return workday.hours(p.근무시간코드,date).join(' ~ ')
+      if (!Object.hasOwn(hrBasicTime.codes(state),p.근무시간코드)) return '—'
+      return hrBasicTime.hours(state,p.근무시간코드,date)
     }
-    return p.근무조==='주간조'?workday.hours('10',date).join(' ~ '):'—'
+    return p.근무조==='주간조'?hrBasicTime.hours(state,'10',date):'—'
   }
   function mount(body) {
     if (!hrRegistrationData.isAdmin()) return
-    let rows
-    try {rows=hrRegistrationData.read().state.rows}
+    let state
+    try {state=hrRegistrationData.read().state}
     catch {body.textContent='저장된 인사정보를 읽을 수 없습니다. 브라우저 저장 상태를 확인하세요.';return}
-    const sites=[...new Set(rows.map(p=>p.사업장).filter(Boolean))]
+    const rows=state.rows,sites=[...new Set(rows.map(p=>p.사업장).filter(Boolean))]
     const teams=[...new Set(rows.map(p=>p.부서 || '미지정'))]
     body.innerHTML=`<form class="ha-search">
         <label>기준일 <input type="date" name="day" value="${today()}" required></label>
@@ -60,8 +60,8 @@ const hrAttendanceSchedule = (() => {
       table.innerHTML=visible.map(p=>`<tr>
         <td>${E(p.부서 || '미지정')}</td><td>${E(p.사원코드)}</td>
         <td><button type="button" data-code="${E(p.사원코드)}" title="인사정보등록 · 근태정보">${E(p.사원명)}</button></td>
-        <td>${E(p.직급)}</td><td>${E(p.근무조)}</td><td>${E(hrRegistrationFields.value(p,'근무분류'))}</td>
-        <td>${E(hours(p,date))}</td><td>${E(p.근태적용여부)}</td><td>${E(p.출퇴근적용여부)}</td></tr>`).join('')
+        <td>${E(p.직급)}</td><td>${E(p.근무조)}</td><td>${E(hrRegistrationFields.value(p,'근무분류',state))}</td>
+        <td>${E(hours(p,date,state))}</td><td>${E(p.근태적용여부)}</td><td>${E(p.출퇴근적용여부)}</td></tr>`).join('')
         || '<tr><td colspan="9">조회 조건에 맞는 사원이 없습니다.</td></tr>'
       find('.ha-note').textContent=`${date} · ${visible.length}명　현재 설정에 따른 예시 시간입니다. 사원명을 누르면 근태정보를 수정할 수 있습니다. 실제 출퇴근 기록은 조정하지 않습니다.`
     }

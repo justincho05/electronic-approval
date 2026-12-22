@@ -1,0 +1,58 @@
+/* 근태관리 기초정보와 해당 화면이 여는 대화상자에만 적용한다. */
+.hr-work.hr-att .hb,.hr-reg-dialog.hb-pop{font-size:13px;color:#25394c;--hb-line:#dbe3eb;--hb-blue:#1166ac;--hb-tint:#eef7ff}
+.hb .hb-query,.hb-bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.hb .hb-query{padding:12px;border:1px solid var(--hb-line);background:#f8fafc;gap:10px}
+.hb-bar{margin:9px 0}
+.hb .hb-query .hb-bar,.hb-pop .hb-bar{margin:0}
+.hb .hb-query .hb-fields{flex:1 1 100%}
+.hb-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(245px,100%),1fr));gap:8px 14px}
+:is(.hb,.hb-pop) .hb-fields label{display:flex;align-items:center;gap:8px;font-size:12px}
+.hb-fields label span{flex:0 0 40%;overflow-wrap:anywhere;font-weight:600}
+:is(.hb,.hb-pop) :is(input,select){margin:0;background:white;min-width:0;width:auto;max-width:100%;height:30px;font-size:13px}
+:is(.hb,.hb-pop) .hb-fields :is(input,select){flex:1;width:0}
+:is(.hb,.hb-pop) :is(input[readonly],input:disabled,select:disabled){color:#617386;background:#f0f3f6}
+:is(.hr-work.hr-att .hb,.hr-reg-dialog.hb-pop) input[type=checkbox]{flex:none;accent-color:#0874be;width:15px;height:15px;min-height:0;margin:0;vertical-align:middle}
+:is(.hb,.hb-pop) button{font-size:12px;white-space:nowrap;padding:5px 10px;min-height:29px;border-radius:4px}
+:is(.hb,.hb-pop) button.hb-active{color:var(--hb-blue);background:var(--hb-tint);border-color:#68a9db;font-weight:700}
+:is(.hb,.hb-pop) :focus-visible{outline:2px solid #177bd0;outline-offset:1px}
+.hb-table,.hb-split>div,.hb-dual>div{min-width:0}
+.hb-table{border:1px solid var(--hb-line);overflow:auto;max-height:60vh}
+.hb-table table,.hb-pop .hb-table table{width:100%;border-collapse:collapse;table-layout:auto}
+.hb-table thead{position:sticky;top:0;z-index:1}
+.hb-table :is(th,td),.hb-pop .hb-table :is(th,td){font-size:12px;text-align:center;border:1px solid #e3e9ef;padding:7px 10px;white-space:nowrap;height:auto;line-height:1.6;max-width:380px;overflow:auto}
+.hb-table th{color:#314150;background:#f3f6f9;font-weight:600}
+.hb-table td button{padding:3px 7px;min-height:24px;margin:0 2px;color:var(--hb-blue);border-color:#d1e1ef}
+.hb-table tbody tr:hover td{background:#f5faff}
+.hb-dual,.hb-split{display:grid;gap:12px}
+.hb-dual{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}
+.hb-split{grid-template-columns:215px minmax(0,1fr);align-items:start}
+.hb-side{display:grid;border:1px solid var(--hb-line);border-bottom:0}
+.hb-side button{border:0;border-bottom:1px solid var(--hb-line);border-radius:0;padding:12px;text-align:left;justify-content:flex-start}
+.hb-split h2{font-size:15px;margin:8px 0 12px}
+.hb-split select{margin-bottom:10px}
+.hb-split .hb-table td{text-align:left;white-space:normal;overflow-wrap:anywhere}
+.hb-split .hb-table td:first-child{width:45%;background:#f9fbfd}
+dialog:has(>.hr-reg-dialog.hb-pop){width:min(855px,96vw);overflow:auto}
+.hb-pop .hb-table{max-height:32vh}
+.hb-pop .hb-ranges{display:grid;gap:8px}
+.hb-ranges input[type=number]{width:104px}
+.hb-line{min-width:230px;height:38px;position:relative;background:repeating-linear-gradient(90deg,#e5ebf1 0 1px,transparent 1px 4.166667%),#f4f7fa}
+.hb-line i{position:absolute;top:1px;height:12px;background:#efb75c}
+.hb-line [data-lane="9202"]{background:#398cce}
+.hb-line :is([data-lane="9206"],[data-lane="9301"]){background:#38a48a}
+.hb-line [data-lane="9207"]{top:14px;background:#7065b2}
+.hb-line [data-lane="rest"]{top:27px;height:10px;background:#ce6c81}
+.hb-radius{display:grid;place-items:center;height:180px;border:1px solid var(--hb-line);background-size:40px 40px;background-position:center;background-image:linear-gradient(#dfe8ef 1px,transparent 1px),linear-gradient(90deg,#dfe8ef 1px,transparent 1px)}
+.hb-radius span{aspect-ratio:1;border:2px solid #5ba1d4;border-radius:50%;background:#6fbafa47;display:grid;place-items:center}
+.hb-radius span:before{content:'';width:7px;height:7px;border-radius:50%;background:#0866b0}
+.hb-jobs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:12px}
+.hb-jobs article{padding:14px;border:1px solid var(--hb-line);border-radius:7px;background:#fff}
+.hb-jobs header{display:flex;justify-content:space-between;margin-bottom:12px}
+.hb-jobs header span{color:#587088}
+.hb-jobs strong{font-size:19px;color:var(--hb-blue);margin-right:8px}
+.hb-jobs .hb-bar{margin-bottom:0}
+@media(max-width:1050px){
+  .hb-split,.hb-dual{grid-template-columns:minmax(0,1fr)}
+  .hb-side{display:flex;overflow:auto}
+  .hb-dual .hb-table{max-height:36vh}
+}

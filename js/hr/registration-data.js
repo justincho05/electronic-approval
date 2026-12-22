@@ -106,9 +106,15 @@ const hrRegistrationData = (() => {
   }
   function options(state,name) {
     const field=['거주지국','국적(신고용)'].includes(name)?'국적(관리용)':name
+    const managed=state.attendanceBasics?.codes?.[field]
+    if (Array.isArray(managed)) return [...managed.filter(c=>c.use==='사용' && (!c.until || c.until>=today())).map(c=>c.name),...(state.extra[field]||[])]
     return [...(codes[field] || []),...(state.extra[field] || [])]
   }
-  function codeNumber(name,i) {
+  function codeNumber(name,i,state,value) {
+    if (state?.attendanceBasics?.codes?.[name]) {
+      const code=hrBasicEnvironment.entries(state,name).find(c=>c.name===value)?.code
+      if (code) return code
+    }
     if (name==='고용형태') return hrRecords.employment[i]?.[0]
     if (name==='재직구분') return hrRecords.status[i]?.[0]
     return String(i+1).padStart(3,'0')
@@ -169,7 +175,7 @@ const hrRegistrationData = (() => {
     // 마지막 이력을 직접 삭제한 경우에도 이전 종료일이 부활하지 않도록 한다.
     if (Object.hasOwn(p,'계약종료일')) p.계약종료일=latest(rows,'종료일')
   }
-  function errors(p) {
+  function errors(p,state) {
     const result=[]
     const add=(tab,k,msg,kind='필수입력사항')=>result.push({tab,k,msg,kind})
     for(const k of ['사원명','입사일','사업장','부서','재직구분','고용형태','직종','급여형태','직급'])
@@ -191,7 +197,7 @@ const hrRegistrationData = (() => {
     result.push(...hrPayrollData.errors(p))
     if (p.근태적용여부==='미적용' && p.출퇴근적용여부==='적용') add(2,'출퇴근적용여부','근태 적용 여부를 확인하세요.')
     if (p.근태적용여부==='미적용') return result
-    if (p.기타근무시간==='기타근무' && !timeCodes[p.근무시간코드]) add(2,'근무시간코드','근무시간코드를 선택하세요.')
+    if (p.기타근무시간==='기타근무' && !Object.hasOwn(hrBasicTime.codes(state || read().state),p.근무시간코드)) add(2,'근무시간코드','근무시간코드를 선택하세요.')
     if (p.주시간 || p.주분 || p.고용형태==='단시간근로자') {
       const h=Number(p.주시간||0),m=Number(p.주분||0)
       if (!Number.isInteger(h) || !Number.isInteger(m) || h<0 || m<0 || m>59 || h*60+m<=0 || h*60+m>10080)
@@ -211,7 +217,7 @@ const hrRegistrationData = (() => {
       setContracts(p,p.계약)
     }
     hrPayrollData.checkHistory(old,p,state)
-    const error=errors(p)[0]
+    const error=errors(p,state)[0]
     if (error) throw Error(error.msg)
     for (const row of p.계약) {
       if (replacements.includes(row.고용목적) && !state.rows.some(other=>other.사원코드===row.대체대상자))
