@@ -134,3 +134,50 @@ test('메뉴 설명 다시보기는 두 메뉴에서 업무 시나리오 선택�
     assert.ok(run('hrTutorial.steps('+record+').length')>intro.length)
   }
 })
+
+test('근태관리 9개 분류와 48개 메뉴에서 현재 경로만 선택한다',()=>{
+  const run=load()
+  assert.match(run("$('aside').innerHTML"),/인사관리[\s\S]*인사정보[\s\S]*근태관리/)
+  const menu=run("hrAttendance.menu('근태조정')")
+  const titles=Array.from(menu.matchAll(/button type="button" title="([^"]+)"/g),m=>m[1])
+  assert.equal(titles.length,48)
+  assert.equal(new Set(titles).size,48)
+  assert.deepEqual([...new Set(titles.map(t=>run(`hrAttendance.groupOf('${t}')`)))],
+    ['기초정보','근태신청관리','근무시간관리','근태보고서','연차관리','연차계획','복지휴가','보상휴가','근태확정'])
+  assert.equal(run("hrAttendance.groupOf('근태신청취소')"),'근태신청관리')
+  assert.equal(run("hrAttendance.groupOf('근태조정')"),'근무시간관리')
+  assert.equal(run("hrAttendance.groupOf('근태정보')"),undefined)
+  for (const title of titles) {
+    const active=run(`hrAttendance.menu('${title}')`)
+    assert.equal(active.match(/aria-current="page"/g).length,1)
+    assert.ok(active.includes('title="'+title+'" class="child on"'))
+    assert.equal(active.match(/class="hr-branch" open/g).length,1)
+  }
+})
+
+test('근태관리 접근은 변경 중인 문서를 보호하고 일반 계정에서 사원 정보를 읽지 않는다',()=>{
+  const run=load()
+  run(`workDoc=blank();dirty=true;view=-1;const original=workDoc;const confirm=()=>false
+    hrInfo.attendance()`)
+  assert.ok(run('dirty && view===-1 && workDoc===original'))
+  run(`dirty=false;busy=true;hrInfo.attendance()`)
+  assert.ok(run('view===-1 && workDoc===original'))
+  run(`busy=false;const box={};hrRegistrationData.read=()=>{throw Error('조회 금지')}
+    hrAttendanceSchedule.mount(box);hrAttendance.mount(box,'근태조정')`)
+  assert.equal(run('box.innerHTML'),undefined)
+})
+
+test('근태조정은 사원코드·부서·사업장으로 찾고 가상 근무시간을 조회만 한다',()=>{
+  const run=load()
+  run(`me=hrRegistrationData.admin
+    const attStaff=hrRegistrationData.read().state.rows, before=JSON.stringify([db,attStaff])
+    const {search,hours}=hrAttendanceSchedule`)
+  assert.equal(run("search(attStaff,'',' demo005 ')[0].부서"),'인사팀')
+  assert.equal(run("search(attStaff,'본사','인사팀').length"),1)
+  assert.equal(run("search(attStaff,'지사','인사팀').length"),0)
+  assert.equal(run("search(attStaff,'','').length"),run('attStaff.length'))
+  assert.equal(run("hours(attStaff[0],'2026-12-22')"),'09:30 ~ 18:30')
+  assert.equal(run("hours({...attStaff[0],근태적용여부:'미적용'},'2026-12-22')"),'—')
+  assert.equal(run("hours({...attStaff[0],기타근무시간:'기타근무',근무시간코드:'6000'},'2026-12-22')"),'08:00 ~ 17:00')
+  assert.ok(run('before===JSON.stringify([db,attStaff])'))
+})

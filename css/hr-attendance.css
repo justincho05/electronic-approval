@@ -1,0 +1,49 @@
+/* 인사관리 > 근태관리 */
+.tree .hr-att-menu>summary{border-block:1px solid #e3e7ec;background:#f8f9fa}
+.tree .hr-att-menu .hr-branch>summary{height:26px;border:0;padding-left:15px;font-weight:500}
+.tree .hr-att-menu .hr-branch>summary:before{transform:none;font-size:11px}
+.tree .hr-att-menu .child{display:block;height:26px;margin-left:20px;width:calc(100% - 20px);padding:0 5px 0 20px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.tree .hr-att-menu .child.on{color:#0873c7;font-weight:700}
+.tree .hr-att-menu :focus-visible{outline:2px solid #147fd3;outline-offset:-2px}
+.hr-work.hr-att{padding:10px 16px 20px;--ha-muted:#52657a;--ha-selected:#ebf6ff}
+.hr-att .ha-path,.hr-att .ha-search,.hr-att label,.hr-att .ha-totals button,.hr-att .ha-teams button{display:flex;align-items:center;gap:7px}
+.hr-att .ha-path{justify-content:space-between;color:var(--ha-muted);margin-bottom:10px;flex-wrap:wrap}
+.hr-att .ha-path span{color:#929fb0;margin:0 4px}
+.hr-att .ha-path b{color:#136db5}
+.hr-att .ha-path button,.hr-att .ha-grid button{color:#126eb9}
+.hr-att .ha-search{padding:9px 12px;background:#fafbfc;gap:8px 14px;flex-wrap:wrap;border:1px solid var(--hr-edge)}
+.hr-att .ha-search label :is(select,input){margin:0;width:auto;flex:1;height:29px;background:#fff}
+.hr-att .ha-search select{min-width:108px}
+.hr-att .ha-search label{font-weight:600;white-space:nowrap;flex:1 1 176px}
+.hr-att .ha-search label:last-of-type{flex-basis:210px}
+.hr-att .ha-search button,.hr-att .ha-path button{white-space:nowrap}
+.hr-att .ha-totals{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0}
+.hr-att .ha-totals button{border:1px solid var(--hr-edge);border-radius:6px;min-height:52px;padding:8px 12px;text-align:left;flex-wrap:wrap}
+.hr-att .ha-totals svg{color:#4580b8}
+.hr-att .ha-totals b{font-size:16px;margin-left:auto}
+.hr-att .ha-totals [aria-pressed=true]{background:var(--ha-selected);border-color:#70b3ed;color:#0863a8}
+.hr-att .ha-list{display:grid;grid-template-columns:minmax(120px,17%) minmax(0,1fr);gap:10px}
+.hr-att .ha-teams,.hr-att .ha-grid{border:1px solid var(--hr-edge);overflow:auto;max-height:60vh}
+.hr-att .ha-teams strong{display:block;background:#f6f8fa;padding:9px 12px;border-bottom:1px solid var(--hr-edge)}
+.hr-att .ha-teams button{justify-content:space-between;border:0;border-bottom:1px solid #edf0f4;width:100%;padding:10px 12px}
+.hr-att .ha-teams [aria-pressed=true]{color:#0863a8;background:var(--ha-selected)}
+.hr-att .ha-grid :is(th,td){padding:7px 10px;border:1px solid #e5e9ee;text-align:center;font-size:12px}
+.hr-att .ha-grid thead{position:sticky;top:0}
+.hr-att .ha-grid th{color:#263644;background:#f6f8fa}
+.hr-att .ha-grid tr:hover td{background:#f3faff}
+.hr-att .ha-grid button{padding:0;min-height:22px;border:0;background:none;text-decoration:underline;text-underline-offset:3px}
+.hr-att .ha-body p{line-height:1.7;color:var(--ha-muted);margin:10px 0;font-size:13px}
+.hr-att .ha-related{padding:14px 18px 18px;margin-bottom:12px}
+.hr-att .ha-related h2{margin:0}
+.hr-att .ha-related button{margin-right:4px}
+@media(max-width:1120px){
+  .hr-att .ha-list{grid-template-columns:minmax(0,1fr)}
+  .hr-att .ha-teams{display:flex;white-space:nowrap}
+  .hr-att .ha-teams button{width:auto;flex-shrink:0;padding:7px 10px}
+  .hr-att .ha-totals button{padding:6px}
+}
+@media(max-width:920px){
+  .hr-att .ha-totals{grid-template-columns:repeat(2,1fr)}
+  .hr-att .ha-totals button{min-height:38px}
+  .hr-work.hr-att{padding:10px}
+}
