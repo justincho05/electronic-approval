@@ -29,7 +29,6 @@ const hrAttendance = (() => {
 
   // 기존 신청과 달력의 열람 범위를 그대로 사용한다. 부여, 집계, 마감 등은 실행하지 않는다.
   const related = {
-    근무시간관리: ['근무시간변경신청서','edit(25)'],
     근태보고서: ['근태조정', "hrInfo.attendance('근태조정')"],
     연차관리: ['연차휴가신청서','edit(2)'],
     연차계획: ['연차휴가신청서','edit(2)'],
@@ -45,7 +44,13 @@ const hrAttendance = (() => {
       ${btn(ic('date')+' 근태일정','attendanceCalendar.open()')}</div><div class="ha-body"></div>`
     const body=root.querySelector('.ha-body')
     if (group==='기초정보') return hrBasics.mount(body,title)
-    if (['근태조정','사원별근태스케줄현황'].includes(title)) {
+    if (group==='근무시간관리') {
+      const screen={근태조정:hrWorkManagement.mount,근무시간조정현황:hrWorkManagement.mount,출퇴근엑셀업로드:hrWorkExcel.mount,
+        출퇴근태깅이력:hrWorkTags.mount,출퇴근시간조회:hrWorkView.clocks,금일출퇴근시간조회:hrWorkView.clocks}
+      body.classList.add('hr-working-time')
+      return hrBasics.mount(body,title,screen[title])
+    }
+    if (title==='사원별근태스케줄현황') {
       hrAttendanceSchedule.mount(body)
       return
     }
@@ -55,7 +60,7 @@ const hrAttendance = (() => {
       body.classList.add('hr-requests')
       return hrBasics.mount(body,title,screen[title])
     }
-    const kinds={근무시간조정현황:25,연차총괄현황:2,월별사용연차관리:2}
+    const kinds={연차총괄현황:2,월별사용연차관리:2}
     const kind=kinds[title]
     const [label,action]=related[group]
     body.innerHTML=`<section class="ha-related">
