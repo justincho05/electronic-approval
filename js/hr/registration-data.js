@@ -231,7 +231,14 @@ const hrRegistrationData = (() => {
     write(snapshot,{...state,rows,logs:[log,...state.logs]})
     return true
   }
-  return {key,admin,isAdmin,read,write,personalRequest,personalProfile,save,project,blank,options,codeNumber,codes,timeCodes,tabs,
+  // 개인 화면에서는 본인의 현재 결재완료 문서에 대한 삭제 요청 사유만 기록한다.
+  function requestAttendanceRemoval(ref,docId,reason) {
+    const snapshot=read(),doc=get(docId)
+    if(!doc||hrApplicationRecords.id(doc)!==ref)throw Error('원문을 다시 확인하세요.')
+    hrApplicationRecords.removal(snapshot.state,doc,reason,true)
+    persist(snapshot,snapshot.state)
+  }
+  return {key,admin,isAdmin,read,write,requestAttendanceRemoval,personalRequest,personalProfile,save,project,blank,options,codeNumber,codes,timeCodes,tabs,
     legacyContract,setContracts,periodError,contractLimit,replacements,clearReplacement,latest,errors,validDate,tabOrder}
 })()
 

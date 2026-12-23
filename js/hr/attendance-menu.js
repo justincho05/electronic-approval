@@ -29,7 +29,6 @@ const hrAttendance = (() => {
 
   // 기존 신청과 달력의 열람 범위를 그대로 사용한다. 부여, 집계, 마감 등은 실행하지 않는다.
   const related = {
-    근태신청관리: ['근태신청서 목록', 'formGroup=3;go(12)'],
     근무시간관리: ['근무시간변경신청서','edit(25)'],
     근태보고서: ['근태조정', "hrInfo.attendance('근태조정')"],
     연차관리: ['연차휴가신청서','edit(2)'],
@@ -50,13 +49,13 @@ const hrAttendance = (() => {
       hrAttendanceSchedule.mount(body)
       return
     }
-    if (title==='근태신청취소') {
-      body.innerHTML=`<h2>결재가 완료된 내 신청 취소</h2>
-        <p>근태일정에서 본인이 신청한 일정을 선택하고 ‘결재취소’를 누르세요. 취소 문서가 최종 승인되면 일정에 반영됩니다.</p>
-        ${btn('근태일정에서 신청 선택','attendanceCalendar.open()','primary')}`
-      return
+    if (group==='근태신청관리') {
+      const screen={근태신청환경설정:hrBasicEnvironment.requests,근태신청서설정:hrApplicationSettings.mount,
+        근태신청취소:hrApplicationReport.mount,출장신청현황:hrApplicationReport.mount}
+      body.classList.add('hr-requests')
+      return hrBasics.mount(body,title,screen[title])
     }
-    const kinds={출장신청현황:18,근무시간조정현황:25,연차총괄현황:2,월별사용연차관리:2}
+    const kinds={근무시간조정현황:25,연차총괄현황:2,월별사용연차관리:2}
     const kind=kinds[title]
     const [label,action]=related[group]
     body.innerHTML=`<section class="ha-related">

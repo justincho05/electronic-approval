@@ -92,8 +92,10 @@ const attendanceCalendar = (() => {
         ${e.paired?'<p>대체휴무와 연결된 휴일근무도 함께 취소됩니다.</p>':''}
         <footer><button id="attBack">근태일정</button>${btn('원문 보기',`detail(${d.id})`)}
         ${e.linked&&match(e.linked,0)?btn('취소문서 보기',`detail(${e.linked.id})`):''}
+        ${can?(hrApplicationRecords.record(d,hrApplicationRecords.config())?.request?'<span>삭제요청 중</span>':'<button id="attRemoval">문서삭제 요청</button>'):''}
         ${can?'<button class="primary" id="attCancel">결재취소</button>':''}</footer></div>`)
       $('#attBack').onclick=draw
+      if ($('#attRemoval')) $('#attRemoval').onclick=()=>hrApplicationRecords.ask(d)
       if (can) $('#attCancel').onclick=()=>attendanceCancel.select(d.id,()=>inspect(e),e.index)
     }
     draw()

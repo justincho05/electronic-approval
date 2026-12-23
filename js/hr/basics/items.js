@@ -22,9 +22,10 @@ const hrBasicItems=(()=>{
   function radios(k,label,original) {
     let d
     try {d=reg.read().state.attendanceBasics} catch {return radiosX(label,original)}
-    if(!d?.items)return radiosX(label,original)
+    const additional=k===22?['유산사산휴가','배우자 유산사산휴가'].filter(name=>d?.applications?.rules?.[name]?.use==='사용'):[]
+    if(!d?.items&&!additional.length)return radiosX(label,original)
     const current=workDoc?.erp?.data?.[label]
-    const values=unique([...choices(d,k),current])
+    const values=unique([...choices(d,k),...additional,current])
     const selected=current||values[0]
     return `<div class="choices">${values.map(v=>`<label><input type="radio" data-x="${E(label)}" name="r${E(label)}" value="${E(v)}" ${selected===v?'checked':''}>${E(v)}</label>`).join('')}</div>`
   }
@@ -61,7 +62,7 @@ const hrBasicItems=(()=>{
       const active=rows.find(r=>r.code===selected)||rows[0]
       selected=active?.code
       const labels=[['group','근태분류',opts],['code','근태코드','text','required'],['name','근태항목명','text','required'],
-        ['link','연결근태',[['','없음'],...links]],...specs,['screen','시간 화면',['표시','숨김']],['calendar','근태일정 표시',use],
+        ['link','연결근태',[['','없음'],...links]],...specs,['screen','시간 화면',['표시','숨김']],['calendar','근태일정 표시',use],['presence','근태상태값 표시여부',use],
         ['annual','소진연차','number','min="0" step="0.01"'],['holiday','휴일',['포함','제외']],['unit','시간단위연차',['30분','1시간']],
         ['agree','근무시간 자동동의',yn],['repeat','반복신청',use],['order','정렬순서','number','min="0" required'],
         ['en','영문'],['ja','일문'],['zh','중문'],['note','신청 안내']]
