@@ -31,7 +31,7 @@ const hrBasicJobs=(()=>{
   function mount(c) {
     function draw(){
       const all=c.data.jobs||{},history=c.data.jobHistory||[]
-      c.render('<p>체험판은 예약 설정과 수동 실행 이력만 저장합니다. 자동 실행, 실제 알림 전송, 연차·휴가 부여, 복직 처리는 하지 않습니다.</p>'+
+      c.render('<p>출/퇴근연동 수동 실행은 이 브라우저의 가상 자료에만 적용됩니다. 자동 실행, 실제 알림 전송, 연차·휴가 부여, 복직 처리는 하지 않습니다.</p>'+
         `<div class="hb-jobs">${jobs.map(([title,time,,note],i)=>{
           const v=all[i]||{}
           return `<article><header><b>${title}</b><span>${E(v.use||'미사용')}</span></header><strong>${E(time||v.time||'시간 미설정')}</strong>
@@ -61,13 +61,15 @@ const hrBasicJobs=(()=>{
           ['stage','실행 단계',['일괄','출퇴근','결근','인정시간','휴일근무']],['approved','승인 자료',['제외','포함']]]:[['date','기준일','date','required']]
         const f=dialog(jobs[i][0]+' 수동 실행',fields([...cols,['employee','대상 사원',[['','전체'],...c.state.rows.map(person)]],
           ...(i===6?[['type','휴가 종류',['장기근속','생일']]]:[])],{from:today(),end:today(),date:today()})+
-          '<p>가상 사원의 재직·적용 조건으로 계산한 기초 대상입니다. 태깅·잔여 연차·장기근속 기준 등은 산정하지 않습니다.</p><div class="hb-result"></div>',r=>{
+          (i===2?'<p>일괄 실행 시 태깅을 출퇴근 원본에 반영하고 인정시간을 다시 계산합니다. 마감 자료는 제외합니다.</p>':
+            '<p>가상 사원의 재직·적용 조건으로 계산한 기초 대상입니다. 잔여 연차·장기근속 기준 등은 산정하지 않습니다.</p>')+'<div class="hb-result"></div>',r=>{
           const rows=simulate(c.state,i,r)
-          c.save(d=>{
-            const entry={name:jobs[i][0],at:now(),actor:users[me],count:rows.length,detail:Object.values(r).filter(Boolean).join(' · ')}
+          c.save((d,state)=>{
+            const result=i===2?' · '+hrWorkActions.sync(state,r)+'건 처리':''
+            const entry={name:jobs[i][0],at:now(),actor:users[me],count:rows.length,detail:Object.values(r).filter(Boolean).join(' · ')+result}
             d.jobHistory=[entry,...(d.jobHistory||[])].slice(0,100)
-          },'모의 실행 결과를 기록했습니다.');draw()
-        },'모의 실행 기록')
+          },i===2?'가상 자료를 연동했습니다.':'모의 실행 결과를 기록했습니다.');draw()
+        },i===2?'가상 자료 연동':'모의 실행 기록')
         f.onchange=()=>{
           const result=f.querySelector('.hb-result')
           try {
